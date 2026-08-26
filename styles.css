@@ -111,8 +111,8 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .post-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .98fr); gap: 34px; }
 .featured-post { background: var(--paper); padding: 18px; box-shadow: 0 14px 30px var(--shadow); }
 .featured-art { min-height: 246px; position: relative; overflow: hidden; color: #fff; background: #3d315d; }
-.featured-art::before { content: ""; position: absolute; inset: 0; background: url("https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg") center/cover; opacity: .25; mix-blend-mode: screen; }
-.featured-art::after { content: ""; position: absolute; inset: 0; background: rgba(41, 30, 67, .34); }
+.featured-art::before { content: ""; position: absolute; inset: 0; background: url("assets/BOCCHI.png") center 38% / cover no-repeat; }
+.featured-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(34, 27, 58, .72), rgba(34, 27, 58, .08) 72%), linear-gradient(0deg, rgba(34, 27, 58, .48), transparent 56%); }
 .art-tag, .art-number, .art-copy { position: absolute; z-index: 1; }
 .art-tag { top: 18px; left: 18px; color: var(--cyan); }
 .art-number { top: 18px; right: 18px; color: #e8c7ff; }

@@ -129,7 +129,7 @@ const defaultPosts = [
     id: "note-01",
     title: "写在20岁的暑假",
     date: "2026.08.26",
-    excerpt: "关于20岁的失恋、1/4吊子的人生，以及一碗喝饱了再出来的鸡汤。",
+    excerpt: "关于20岁的失恋、1/4吊子的人生，以及喂给自己的鸡汤。",
     body: `19岁到20岁，我经历了人生的第一场恋爱与失恋。
 
 大一上学期的寒假，很久没有打开一部没看过的电视剧的我，看完了一部15年前的台偶，名字叫做《我可能不会爱你》。剧中的Maggie在白板上罗列一条一条的条件，认定李大仁会是带给自己幸福的人。她为了更了解李大仁，拉着他玩所谓的“了解游戏”；为了和李大仁在一起，忍受甚至是讨好他的“女闺蜜”。
@@ -166,10 +166,14 @@ GPT安慰我，*“但是哪怕今天真的很难过，也不会永远这么难�
 
 const featuredPost = {
   id: "featured",
-  title: "在夜航之后，重新认识“开始”",
-  date: "2026.08.03",
-  excerpt: "有些计划不是为了抵达，而是为了在出发的那一刻，让自己看见另一个可能。",
-  body: "## 开始并不总是一个响亮的词\n\n有时候它发生在一个很普通的晚上：打开电脑，整理桌面，写下第一行还不完整的文字。\n\n我越来越觉得，计划的价值不是让未来变得可预测，而是给现在的自己一个可以靠近的方向。\n\n$$E = mc^2$$\n\n所以，这个网站也从今天开始。它会继续变化，像一个还在搭建中的舞台。"
+  title: "其实这篇还没想好写什么，嘿嘿",
+  date: "2026.08.26",
+  excerpt: "不知道写什么，就先放一张《孤独摇滚！》的截图好力",
+  body: `印象里高中在漫游数学社的时候，社团里有放过《孤独摇滚！》。当时觉得这番可无聊了，高中女孩子的内心碎碎念有什么好看的。
+  
+  暑假看完MYGO以后突然觉得这种日常番有意思了，这种相互扶持、为了梦想突破自我的俗套剧情，竟然因为可爱用心甚至别致的人物刻画而变得有趣了起来。高中生平平淡淡的幸福也很珍贵啊。
+  
+  **真香**，高中的我好没品。`
 };
 
 const defaultGames = [
@@ -222,12 +226,9 @@ const setStored = (key, value) => {
 };
 
 let posts = getStored("keyi-posts", defaultPosts);
-const note01 = defaultPosts.find((post) => post.id === "note-01");
-const legacyNote01Body = "## 小灯\n\n每天留一点时间给自己，哪怕只写下三句话。\n\n```text\nlisten / notice / make\n```";
-posts = posts.map((post) => post.id === "note-01" && post.body === legacyNote01Body ? { ...post, ...note01 } : post);
-const note02 = defaultPosts.find((post) => post.id === "note-02");
-const legacyNote02Body = "## 一处数字房间\n\n我希望这里可以同时放下正在阅读的内容、游戏里的片段，以及那些还没有被命名的想法。\n\n> 先让它运转起来，再让它越来越像我。";
-posts = posts.map((post) => post.id === "note-02" && post.body === legacyNote02Body ? { ...post, ...note02 } : post);
+const defaultPostIds = new Set(defaultPosts.map((post) => post.id));
+// Keep manager-created posts, while always using the latest app.js version of built-in posts.
+posts = [...posts.filter((post) => !defaultPostIds.has(post.id)), ...defaultPosts];
 setStored("keyi-posts", posts);
 let todos = getStored("keyi-todos", defaultTodos).map((todo, index) => ({
   ...todo,
