@@ -1,0 +1,1067 @@
+const STEAM_PROFILE = "https://steamcommunity.com/profiles/76561199761105916/";
+
+function toLocalISO(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function dateWithOffset(days) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + days);
+  return toLocalISO(date);
+}
+
+const defaultPosts = [
+  {
+    id: "note-02",
+    title: "Obsidian中的Markdown语法",
+    date: "2026.08.15",
+    excerpt: "学用Obsidian的时候写的，仅涉及常见Markdown语法，懒得学Ctrl+P其实也可以）",
+    body: [
+      '## 插入链接',
+      '- 插入链接：```[[创建链接]] AND [显示名称](URL)```',
+      '- 例如：[访问Obsidian官网](https://obsidian.md)  [访问代码随想录](https://programmercarl.com/algo/)',
+      '- `[[时间复杂度分析|点击此处跳转到“时间复杂度分析”文章]]` 实现方式：```[[创建链接|显示名称]]```',
+      '- 跳转到某一文章的某一标题实现方式：```[[文章#标题]]```',
+      '- 嵌入某篇笔记完整内容实现方式：```![[文章名]]```  ```![[文章名#标题]]```  ```![[文章名^某句话]]```',
+      '',
+      '## 标题',
+      '```几级标题就是几个#号```',
+      '',
+      '## 高亮',
+      '- ==两个等号是高亮==：```==高亮==```',
+      '',
+      '## 加粗',
+      '- **两个星号是加粗**：```**加粗**```',
+      '- __两个下划线也是加粗__：```__加粗__```',
+      '',
+      '## 斜体',
+      '- *一个星号是斜体*：```*斜体*```',
+      '- _一个下划线也是斜体_：```_斜体_```',
+      '',
+      '## 划线',
+      '- ~~两个波浪线是划线~~：```~~划线```',
+      '',
+      '## 列表',
+      '- 无序列表```- ```',
+      '- 有序列表```1. ```',
+      '- [ ] 任务```- [ ] ```',
+      '',
+      '## 引用',
+      '> this is something I said',
+      '',
+      '- ```> 引用内容```',
+      '',
+      '## 标注',
+      '> [!abstract] 标题',
+      '> 内容',
+      '',
+      '```',
+      '> [!Note] 标题  //此外还有[!bug] [!danger] [!abstract] [!success]',
+      '> 内容',
+      '```',
+      '',
+      '- 一些不同的类别：',
+      '  - note',
+      '  - abstract, summary, tldr',
+      '  - info, todo',
+      '  - tip, hint, important',
+      '  - success, check, done',
+      '  - question, help, faq',
+      '  - warning, caution, attention',
+      '  - failure, fail, missing',
+      '  - danger, error',
+      '  - bug',
+      '  - example',
+      '  - quote, cite',
+      '',
+      '## 脚注',
+      '- 这里需要一条脚注[^1]',
+      '```',
+      '这里需要一条脚注[^1]',
+      '中间要空一行',
+      '[^1]: 这是一条脚注。',
+      '```',
+      '',
+      '[^1]: 这是一条脚注。',
+      '- 这里也需要一条脚注^[another footnote here]',
+      '```',
+      '这里也需要一条脚注^[another footnote here]',
+      '```',
+      '',
+      '- 通过脚注链接到笔记^[[[时间复杂度分析]]]',
+      '```',
+      '通过脚注链接到笔记^[[[时间复杂度分析]]]',
+      '```',
+      '',
+      '## 图片',
+      '![辉夜](assets/kaguyahug.jpg)',
+      '- 直接拖动即可',
+      '',
+      '## 表格',
+      '| head 1 | head2 | head 3 |',
+      '| ------ | ----- | ------ |',
+      '| 19     | 20    | 21     |',
+      '| 你好   | 你好  | 你好   |',
+      '',
+      '在源码模式下输入',
+      '```',
+      '| head | head | head |  enter',
+      '```',
+      '',
+      '## 代码',
+      '```',
+      '行内代码为`Here is code`',
+      '```',
+      '````',
+      '多行代码为```Here is code```',
+      '````',
+      '',
+      '```python',
+      'print(r"This is a python code.")',
+      '```'
+    ].join("\n")
+  },
+  {
+    id: "note-01",
+    title: "写在20岁的暑假",
+    date: "2026.08.26",
+    excerpt: "关于20岁的失恋、1/4吊子的人生，以及一碗喝饱了再出来的鸡汤。",
+    body: `19岁到20岁，我经历了人生的第一场恋爱与失恋。
+
+大一上学期的寒假，很久没有打开一部没看过的电视剧的我，看完了一部15年前的台偶，名字叫做《我可能不会爱你》。剧中的Maggie在白板上罗列一条一条的条件，认定李大仁会是带给自己幸福的人。她为了更了解李大仁，拉着他玩所谓的“了解游戏”；为了和李大仁在一起，忍受甚至是讨好他的“女闺蜜”。
+
+在Maggie眼中，只要足够努力，就可以避免感情的悲剧发生；如果悲剧真的发生，那一定是自己还不够努力。然而，李大仁只是抛下“感情不是条件论”便离开，Maggie一而再、再而三地主动，也没有换来他坚定地向她走来。
+
+这是一套很可悲的叙事，任何事情都不可能只有“我”这个因素，因此也不应该由一个人来全盘包揽所有的“罪责”。然而在一年半之后，我自己也陷入了这个迷思。我一遍遍地为他撇清责任，而将自己归结成所有问题的根源。
+
+当然，在条条框框之内，一段感情当然有怦然的瞬间。比如一个印象里冷冷的闷骚男竟然会说“虽然不能给你一个抱抱，但是你难过的时候，我可以给你抱一只猫猫”，比如竟然会为了不让人担心而写一个网站公开自己的电脑使用状态。精心挑选喜欢的礼物，赶来见面，陪着一起听校园歌手大赛让人感受到的幸福当然不是假的。那么多难过的夜晚，因为有他一条条信息的陪伴也变得温暖也不是假的。
+
+所以，当我觉得不被重视的时候；当我怀疑他不再主动，甚至慢慢冷下来的时候；当我一次又一次地想，“怎么他从来不主动约我出来玩”的时候，我下意识地觉得一定是自己还不够努力。我尝试一遍遍向他走去，一遍遍试图让七零八落的自己继续维持“小太阳”的形象，但因为我可悲的不愿坦白的自尊心，又或许是过头的自信让我觉得自己的暗示已经足够直白，没有说出口的委屈积攒成滴落的泪水，变成了尖锐的冰锥，刺向了他，也刺向了自己。
+
+**感谢忙碌的生活，不让人追究太难为的永恒。**
+
+其实比起太阳，我更情愿做月亮。我比谁都知道自己有多讨厌主动，甚至因为觉得不能总是自己主动，而放弃了许多曾经很重要的关系。维系关系很累，拼命找话题也很累。我讨厌我很珍惜对方，而对方只把我看作人生很小很小的一部分，我希望我也会是对方很重要的人。所以我曾经问自己，为什么对其它人的交流少了，你会遗憾；和我的交流少了，你却似乎一点也不觉得重要？既然你觉得我无足轻重，那我为什么要这样珍视你？
+
+也许问题不是谁更努力，只是我终于开始承认，当阳光照耀我，我再回之以辉光，或许才是不致耗尽自己的方式。
+
+---
+
+暑假，陆陆续续很多比赛的决赛都结束了，很多同学、朋友都拿到了国奖。羡慕别人的努力都获得了回报，羡慕他们的人生似乎都在熠熠发光，而我还总是困在情绪里失落。聪明的孩子们“努力了却还是觉得没收获“的挫败大多是因为竞赛，然而我就连课内的成绩都会有”我明明有努力读书为什么还考得这么烂“的情况，上学期失恋以后边哭边挣扎着复习得到的课内成绩也因为没心思学习落下了很多。
+
+我的人生似乎很无聊很不成功，对过往人生的剖析上，过分重视情情爱爱，前任说”我没有办法把恋爱当成生活的全部“（~~但是我真的觉得自己没有这样要求过他啊喂~~）。思维上也没有什么深刻的见解，就连写出来的这篇随笔也被GPT锐评“用平庸的意象包装掩盖真心，本可以挖掘的地方却一笔带过不深刻”。人生目标和技术什么的，大多算是随波逐流的1/4吊子水平（~~也可能是0哎~~）也没什么像样的奖项和项目。总是因为害怕未知而不敢出发，静不下心来坚持，可能是我最大的问题。
+
+GPT安慰我，*“但是哪怕今天真的很难过，也不会永远这么难过。”* 谢谢AI，我没有人承接的无病呻吟有了去处，没有实体的代码和权重或许能永远陪伴我。
+
+19岁的时候，我第一次爱人；20岁的时候，我第一次失去一段感情。
+
+20岁的暑假，我好像也终于开始明白，有些事情不是努力就一定有结果，有些失败并不意味着不够努力。
+
+或许没关系，一切都来得及。可能我只是又一次一头扎进鸡汤里，但这一次喝饱饱地再出来吧。`
+  }
+];
+
+const featuredPost = {
+  id: "featured",
+  title: "在夜航之后，重新认识“开始”",
+  date: "2026.08.03",
+  excerpt: "有些计划不是为了抵达，而是为了在出发的那一刻，让自己看见另一个可能。",
+  body: "## 开始并不总是一个响亮的词\n\n有时候它发生在一个很普通的晚上：打开电脑，整理桌面，写下第一行还不完整的文字。\n\n我越来越觉得，计划的价值不是让未来变得可预测，而是给现在的自己一个可以靠近的方向。\n\n$$E = mc^2$$\n\n所以，这个网站也从今天开始。它会继续变化，像一个还在搭建中的舞台。"
+};
+
+const defaultGames = [
+  { title: "Hades", detail: "逃离地狱的第 17 次尝试", rating: "9.4", image: "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg" },
+  { title: "Balatro", detail: "一局又一局的牌桌实验", rating: "8.8", image: "https://cdn.cloudflare.steamstatic.com/steam/apps/2379780/header.jpg" },
+  { title: "Hollow Knight", detail: "在圣巢继续漫游", rating: "9.1", image: "https://cdn.cloudflare.steamstatic.com/steam/apps/367520/header.jpg" }
+];
+
+const defaultTodos = [
+  { id: 1, text: "完成个人网站第一版", dueDate: dateWithOffset(0), done: true },
+  { id: 2, text: "写一篇关于最近游戏的文章", dueDate: dateWithOffset(3), done: false },
+  { id: 3, text: "整理六月拍摄的照片", dueDate: dateWithOffset(6), done: false },
+  { id: 4, text: "读完手边的书", dueDate: dateWithOffset(12), done: false }
+];
+
+const calendarEvents = [
+  { date: "2026-09-20", text: "调休上班", kind: "workday" },
+  { date: "2026-09-25", text: "中秋节休假", kind: "holiday" },
+  { date: "2026-09-26", text: "中秋节休假", kind: "holiday" },
+  { date: "2026-09-27", text: "中秋节休假", kind: "holiday" },
+  { date: "2026-10-01", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-02", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-03", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-04", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-05", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-06", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-07", text: "国庆节休假", kind: "holiday" },
+  { date: "2026-10-10", text: "调休上班", kind: "workday" }
+];
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+let browserStorageAvailable = true;
+const getStored = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || fallback;
+  } catch {
+    browserStorageAvailable = false;
+    return fallback;
+  }
+};
+const setStored = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    browserStorageAvailable = false;
+    return false;
+  }
+};
+
+let posts = getStored("keyi-posts", defaultPosts);
+const note01 = defaultPosts.find((post) => post.id === "note-01");
+const legacyNote01Body = "## 小灯\n\n每天留一点时间给自己，哪怕只写下三句话。\n\n```text\nlisten / notice / make\n```";
+posts = posts.map((post) => post.id === "note-01" && post.body === legacyNote01Body ? { ...post, ...note01 } : post);
+const note02 = defaultPosts.find((post) => post.id === "note-02");
+const legacyNote02Body = "## 一处数字房间\n\n我希望这里可以同时放下正在阅读的内容、游戏里的片段，以及那些还没有被命名的想法。\n\n> 先让它运转起来，再让它越来越像我。";
+posts = posts.map((post) => post.id === "note-02" && post.body === legacyNote02Body ? { ...post, ...note02 } : post);
+setStored("keyi-posts", posts);
+let todos = getStored("keyi-todos", defaultTodos).map((todo, index) => ({
+  ...todo,
+  dueDate: todo.dueDate || dateWithOffset(todo.due === "TODAY" ? 0 : todo.due === "THIS WEEK" ? 4 + index : 12 + index)
+}));
+let calendarCursor = new Date();
+calendarCursor.setDate(1);
+calendarCursor.setHours(12, 0, 0, 0);
+let calendarTracksCurrentMonth = true;
+let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
+setStored("keyi-todos", todos);
+
+function renderIcons() {
+  if (window.lucide) window.lucide.createIcons();
+}
+
+const calloutTypes = {
+  note: { label: "Note", icon: "sticky-note" },
+  abstract: { label: "Abstract", icon: "file-text" },
+  info: { label: "Info", icon: "info" },
+  todo: { label: "Todo", icon: "circle-check" },
+  tip: { label: "Tip", icon: "lightbulb" },
+  success: { label: "Success", icon: "circle-check-big" },
+  question: { label: "Question", icon: "circle-help" },
+  warning: { label: "Warning", icon: "triangle-alert" },
+  failure: { label: "Failure", icon: "circle-x" },
+  danger: { label: "Danger", icon: "octagon-alert" },
+  bug: { label: "Bug", icon: "bug" },
+  example: { label: "Example", icon: "flask-conical" },
+  quote: { label: "Quote", icon: "quote" }
+};
+
+const calloutAliases = {
+  summary: "abstract", tldr: "abstract", hint: "tip", important: "tip", check: "success", done: "success",
+  help: "question", faq: "question", caution: "warning", attention: "warning", fail: "failure", missing: "failure",
+  error: "danger", cite: "quote"
+};
+
+function escapeText(value) {
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function markdownToHtml(markdown) {
+  if (!markdown.trim()) return "<p class=\"empty-state\">开始写下第一行文字吧。</p>";
+  if (window.marked) {
+    const html = window.marked.parse(markdown, { breaks: true, gfm: true });
+    return window.DOMPurify ? window.DOMPurify.sanitize(html) : html;
+  }
+  return `<p>${markdown.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>")}</p>`;
+}
+
+function renderMath(container) {
+  if (window.renderMathInElement) window.renderMathInElement(container, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "\\(", right: "\\)", display: false }] });
+}
+
+function enhanceObsidianCallouts(container) {
+  container.querySelectorAll("blockquote").forEach((blockquote) => {
+    const firstParagraph = blockquote.firstElementChild;
+    if (!firstParagraph || firstParagraph.tagName !== "P") return;
+    const marker = firstParagraph.innerHTML.match(/^\s*\[!([a-z]+(?:-[a-z]+)*)\]([+-])?(?:\s+([^<\n]+))?(?:<br\s*\/?>)?/i);
+    if (!marker) return;
+
+    const [, rawType, foldState, customTitle] = marker;
+    const normalizedType = rawType.toLowerCase();
+    const type = calloutTypes[normalizedType] ? normalizedType : (calloutAliases[normalizedType] || "note");
+    const config = calloutTypes[type];
+    const callout = document.createElement(foldState ? "details" : "aside");
+    callout.className = "callout";
+    callout.dataset.callout = type;
+    if (foldState === "+") callout.open = true;
+
+    const title = document.createElement(foldState ? "summary" : "div");
+    title.className = "callout-title";
+    const icon = document.createElement("span");
+    icon.className = "callout-icon";
+    icon.innerHTML = `<i data-lucide="${config.icon}"></i>`;
+    const titleText = document.createElement("span");
+    titleText.textContent = customTitle?.trim() || config.label;
+    title.append(icon, titleText);
+
+    const remainingHtml = firstParagraph.innerHTML.slice(marker[0].length).trim();
+    if (remainingHtml) firstParagraph.innerHTML = remainingHtml;
+    else firstParagraph.remove();
+
+    const content = document.createElement("div");
+    content.className = "callout-content";
+    while (blockquote.firstChild) content.append(blockquote.firstChild);
+    callout.append(title, content);
+    blockquote.replaceWith(callout);
+  });
+}
+
+async function copyCode(button, code) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(code.textContent);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = code.textContent;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.append(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+    button.innerHTML = '<i data-lucide="check"></i>';
+    button.setAttribute("aria-label", "已复制代码");
+    button.title = "已复制";
+    renderIcons();
+    window.setTimeout(() => {
+      button.innerHTML = '<i data-lucide="copy"></i>';
+      button.setAttribute("aria-label", "复制代码");
+      button.title = "复制代码";
+      renderIcons();
+    }, 1800);
+  } catch {
+    button.setAttribute("aria-label", "复制失败");
+    button.title = "复制失败";
+  }
+}
+
+function enhanceCodeBlocks(container) {
+  container.querySelectorAll("pre code").forEach((code) => {
+    const declaredLanguage = [...code.classList].find((className) => className.startsWith("language-"))?.slice(9);
+    const language = declaredLanguage || "text";
+    if (declaredLanguage && declaredLanguage !== "text" && window.hljs && !code.dataset.highlighted) {
+      try { window.hljs.highlightElement(code); } catch { /* Keep readable plain text if highlighting cannot identify the language. */ }
+    }
+    const pre = code.closest("pre");
+    if (!pre || pre.parentElement.classList.contains("code-block")) return;
+    const block = document.createElement("div");
+    block.className = "code-block";
+    const toolbar = document.createElement("div");
+    toolbar.className = "code-toolbar";
+    toolbar.innerHTML = `<span>${escapeText(language)}</span><button class="code-copy" type="button" aria-label="复制代码" title="复制代码"><i data-lucide="copy"></i></button>`;
+    pre.before(block);
+    block.append(toolbar, pre);
+    toolbar.querySelector(".code-copy").addEventListener("click", () => copyCode(toolbar.querySelector(".code-copy"), code));
+  });
+  renderIcons();
+}
+
+function renderMarkdown(container, markdown) {
+  container.innerHTML = markdownToHtml(markdown);
+  enhanceObsidianCallouts(container);
+  renderMath(container);
+  enhanceCodeBlocks(container);
+}
+
+function calculateReadingMinutes(markdown) {
+  const plainText = markdown
+    .replace(/^---[\s\S]*?---\s*/m, "")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[`#>*_~|]/g, "");
+  const cjkCharacters = (plainText.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
+  const otherWords = (plainText.replace(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g, " ").match(/[A-Za-z0-9][A-Za-z0-9'-]*/g) || []).length;
+  return Math.max(1, Math.ceil(cjkCharacters / 300 + otherWords / 200));
+}
+
+function readingTimeLabel(post) {
+  return `${calculateReadingMinutes(post.body)} MIN READ`;
+}
+
+function getPost(id) {
+  return id === featuredPost.id ? featuredPost : posts.find((post) => post.id === id);
+}
+
+function renderPosts() {
+  $("#post-list").innerHTML = posts.map((post) => `<article class="post-item"><div class="post-meta"><span>${post.date}</span><span>${readingTimeLabel(post)}</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${post.id}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  renderIcons();
+}
+
+function renderArchive() {
+  const allPosts = [featuredPost, ...posts];
+  $("#archive-count").textContent = `${allPosts.length} 篇记录`;
+  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.date}</span><span>${readingTimeLabel(post)}</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  renderIcons();
+}
+
+function renderGames(games = defaultGames) {
+  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="lazy" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+}
+
+async function loadSteamGames() {
+  try {
+    const response = await fetch("/api/steam/recent", { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Steam endpoint unavailable");
+    const payload = await response.json();
+    const source = payload.games || payload.response?.games || [];
+    const games = source.slice(0, 3).map((game) => ({
+      title: game.name,
+      detail: game.detail || `${Math.round((game.playtime_2weeks || 0) / 60 * 10) / 10} 小时 / 近两周`,
+      rating: game.rating || null,
+      image: game.image || `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appid}/header.jpg`
+    }));
+    if (games.length) renderGames(games);
+  } catch {
+    renderGames(defaultGames);
+  }
+}
+
+function renderTodos() {
+  const completed = todos.filter((todo) => todo.done).length;
+  const percentage = todos.length ? Math.round(completed / todos.length * 100) : 0;
+  $("#todo-progress-value").textContent = `${percentage}%`;
+  $("#todo-progress-bar").style.width = `${percentage}%`;
+  $("#todo-list").innerHTML = todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
+  $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${todo.id}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
+  $$('[data-todo-id]').forEach((input) => input.addEventListener("change", () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (item) item.done = input.checked; setStored("keyi-todos", todos); renderTodos(); renderIcons(); }));
+  $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", () => { todos = todos.filter((todo) => String(todo.id) !== button.dataset.deleteTodo); setStored("keyi-todos", todos); renderTodos(); renderIcons(); }));
+  renderCalendar();
+  renderIcons();
+}
+
+function escapeHtml(value) { const div = document.createElement("div"); div.textContent = value; return div.innerHTML; }
+function escapeAttribute(value) { return escapeHtml(String(value)).replaceAll('"', "&quot;").replaceAll("'", "&#39;"); }
+
+function formatDueDate(isoDate, includeYear = false) {
+  if (!isoDate) return "未设置";
+  const [year, month, day] = isoDate.split("-");
+  return includeYear ? `${year}.${month}.${day}` : `${month}.${day}`;
+}
+
+function renderCalendar() {
+  const grid = $("#calendar-grid");
+  if (!grid) return;
+  const year = calendarCursor.getFullYear();
+  const month = calendarCursor.getMonth();
+  const firstDay = new Date(year, month, 1, 12);
+  const mondayOffset = (firstDay.getDay() + 6) % 7;
+  const today = toLocalISO(new Date());
+  $("#calendar-month").textContent = `${year}年 ${month + 1}月`;
+  grid.innerHTML = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(year, month, 1 - mondayOffset + index, 12);
+    const isoDate = toLocalISO(date);
+    const dayTodos = todos.filter((todo) => todo.dueDate === isoDate);
+    const dayEvents = calendarEvents.filter((event) => event.date === isoDate);
+    const eventMarkup = dayEvents.map((event) => `<span class="calendar-task calendar-event ${event.kind}-event" title="${escapeAttribute(event.text)}">${escapeHtml(event.text)}</span>`);
+    const todoMarkup = dayTodos.map((todo) => `<button class="calendar-task ${todo.done ? "done" : ""}" data-calendar-todo-id="${todo.id}" title="${escapeAttribute(todo.text)}">${escapeHtml(todo.text)}</button>`);
+    const dayItems = [...eventMarkup, ...todoMarkup];
+    const taskMarkup = dayItems.slice(0, 2).join("");
+    const moreMarkup = dayItems.length > 2 ? `<span class="calendar-more">+${dayItems.length - 2}</span>` : "";
+    const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
+    return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span><div class="calendar-tasks">${taskMarkup}${moreMarkup}</div></div>`;
+  }).join("");
+  $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", () => {
+    const item = todos.find((todo) => String(todo.id) === button.dataset.calendarTodoId);
+    if (item) item.done = !item.done;
+    setStored("keyi-todos", todos);
+    renderTodos();
+  }));
+  renderIcons();
+}
+
+function moveCalendar(monthDelta) {
+  calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + monthDelta, 1, 12);
+  calendarTracksCurrentMonth = false;
+  renderCalendar();
+}
+
+function resetCalendarToCurrentMonth() {
+  calendarCursor = new Date();
+  calendarCursor.setDate(1);
+  calendarCursor.setHours(12, 0, 0, 0);
+  calendarTracksCurrentMonth = true;
+  renderCalendar();
+}
+
+function openReader(id) {
+  const post = getPost(id);
+  if (!post) return;
+  $("#article-title").textContent = post.title;
+  $("#article-meta").textContent = `${post.date} · ${readingTimeLabel(post)}`;
+  renderMarkdown($("#article-content"), post.body);
+}
+
+function openManager() { $("#manager-modal").hidden = false; $("#post-title-input").focus(); }
+function closeModals() { $("#manager-modal").hidden = true; }
+
+function renderRoute() {
+  const route = decodeURIComponent(window.location.hash.slice(1));
+  const postId = route.startsWith("post/") ? route.slice(5) : "";
+  const showingArticle = Boolean(postId && getPost(postId));
+  const showingArchive = route === "articles";
+  $("#home").hidden = showingArticle || showingArchive;
+  $("#archive-view").hidden = !showingArchive;
+  $("#article-view").hidden = !showingArticle;
+  $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === (showingArticle || showingArchive ? "articles" : "home")));
+  if (showingArchive) renderArchive();
+  if (showingArticle) openReader(postId);
+  if (showingArticle || showingArchive) window.scrollTo(0, 0);
+}
+
+function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value); }
+
+function savePost() {
+  const title = $("#post-title-input").value.trim() || "未命名文章";
+  const body = $("#markdown-input").value.trim() || "暂时还没有正文。";
+  const newPost = { id: `note-${Date.now()}`, title, date: new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt: body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68), body };
+  posts = [newPost, ...posts];
+  const saved = setStored("keyi-posts", posts);
+  renderPosts();
+  $("#editor-status").textContent = saved ? `已保存到当前浏览器 · ${readingTimeLabel(newPost)}` : "浏览器未允许本地保存，请下载备份";
+  $("#post-title-input").value = "";
+  $("#markdown-input").value = "";
+  updatePreview();
+}
+
+function downloadPostBackup() {
+  const title = $("#post-title-input").value.trim() || "未命名文章";
+  const body = $("#markdown-input").value.trim();
+  const file = new Blob([`# ${title}\n\n${body}\n`], { type: "text/markdown;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `${title.replace(/[\\/:*?\"<>|]/g, "-").slice(0, 80) || "article"}.md`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+  $("#editor-status").textContent = "已下载 Markdown 备份";
+}
+
+function initWeather() {
+  if (!navigator.geolocation) { $("#location-value").textContent = "未支持定位"; $("#location-note").textContent = "可在后续设置固定城市"; return; }
+  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+    try {
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${coords.latitude}&longitude=${coords.longitude}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&timezone=auto`;
+      const placeUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=zh`;
+      const [weatherResult, placeResult] = await Promise.allSettled([fetch(weatherUrl), fetch(placeUrl)]);
+      if (weatherResult.status !== "fulfilled" || !weatherResult.value.ok) throw new Error("Weather request failed");
+      const data = await weatherResult.value.json(); const current = data.current;
+      const descriptions = { 0: "晴朗", 1: "大致晴朗", 2: "局部多云", 3: "阴天", 45: "雾", 51: "毛毛雨", 61: "小雨", 63: "中雨", 71: "小雪", 80: "阵雨", 95: "雷雨" };
+      $("#weather-value").textContent = `${Math.round(current.temperature_2m)}°`;
+      $("#weather-note").textContent = `${descriptions[current.weather_code] || "天气平稳"} · 湿度 ${current.relative_humidity_2m}%`;
+      if (placeResult.status === "fulfilled" && placeResult.value.ok) {
+        const place = await placeResult.value.json();
+        const province = place.principalSubdivision || place.localityInfo?.administrative?.[1]?.name;
+        const city = place.city || place.locality || place.localityInfo?.administrative?.[2]?.name;
+        $("#location-value").textContent = [province, city].filter(Boolean).join(" · ") || "当前位置";
+      } else {
+        $("#location-value").textContent = "当前位置";
+      }
+      $("#location-note").textContent = `风速 ${Math.round(current.wind_speed_10m)} km/h · 自动更新`;
+    } catch { $("#location-note").textContent = "天气服务暂时不可用"; }
+  }, () => { $("#location-value").textContent = "定位未授权"; $("#location-note").textContent = "允许浏览器定位后即可显示"; }, { timeout: 8000 });
+}
+
+function initTheme() {
+  if (getStored("keyi-theme", "light") === "dark") document.body.classList.add("dark");
+  $("#theme-toggle").addEventListener("click", () => { document.body.classList.toggle("dark"); setStored("keyi-theme", document.body.classList.contains("dark") ? "dark" : "light"); });
+}
+
+function initWindowGlass() {
+  const scene = $("#window-scene");
+  const fog = scene?.querySelector(".window-fog");
+  const clearTrack = scene?.querySelector(".window-clear-track");
+  if (!scene || !fog) return;
+  let frame = 0;
+  let targetX = window.innerWidth / 2;
+  let targetY = window.innerHeight / 2;
+  let pointerClientX = targetX;
+  let pointerClientY = targetY;
+  let currentX = targetX;
+  let currentY = targetY;
+  const render = () => {
+    currentX += (targetX - currentX) * 0.18;
+    currentY += (targetY - currentY) * 0.18;
+    scene.style.setProperty("--cursor-x", currentX + "px");
+    scene.style.setProperty("--cursor-y", currentY + "px");
+    if (clearTrack) {
+      const clearRect = clearTrack.getBoundingClientRect();
+      scene.style.setProperty("--clear-x", (pointerClientX - clearRect.left) + "px");
+      scene.style.setProperty("--clear-y", (pointerClientY - clearRect.top) + "px");
+    }
+    frame = Math.abs(targetX - currentX) + Math.abs(targetY - currentY) > 0.2 ? requestAnimationFrame(render) : 0;
+  };
+  const revealAt = (event) => {
+    const rect = scene.getBoundingClientRect();
+    pointerClientX = event.clientX;
+    pointerClientY = event.clientY;
+    targetX = Math.max(0, Math.min(rect.width, pointerClientX - rect.left));
+    targetY = Math.max(0, Math.min(rect.height, pointerClientY - rect.top));
+    fog.classList.add("active");
+    scene.classList.add("revealing");
+    if (!frame) frame = requestAnimationFrame(render);
+  };
+  window.addEventListener("pointermove", revealAt);
+  window.addEventListener("pointerdown", revealAt);
+  window.addEventListener("blur", () => {
+    fog.classList.remove("active");
+    scene.classList.remove("revealing");
+  });
+  window.addEventListener("resize", () => {
+    if (!fog.classList.contains("active")) {
+      targetX = window.innerWidth / 2;
+      targetY = window.innerHeight / 2;
+      pointerClientX = targetX;
+      pointerClientY = targetY;
+      currentX = targetX;
+      currentY = targetY;
+    }
+  });
+}
+
+function initFixedWindowDrops() {
+  const canvas = $("#window-drop-overlay");
+  if (!canvas) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const drops = [];
+  let width = 1;
+  let height = 1;
+  let frame = 0;
+  const random = (min, max) => min + Math.random() * (max - min);
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drops.length = 0;
+    const count = reducedMotion ? 42 : 86;
+    for (let i = 0; i < count; i++) drops.push({ x: random(0, width), y: random(-height, height), size: random(7, 22), speed: random(65, 190), trail: random(16, 42), alpha: random(.18, .48) });
+  };
+  const draw = (time) => {
+    const dt = Math.min(.034, (time - (draw.last || time)) / 1000);
+    draw.last = time;
+    context.clearRect(0, 0, width, height);
+    for (const drop of drops) {
+      drop.y += drop.speed * dt;
+      if (drop.y - drop.size > height) { drop.y = -drop.size - random(8, 80); drop.x = random(0, width); }
+      const radius = drop.size * .42;
+      const trail = drop.trail + drop.size * .6;
+      const gradient = context.createLinearGradient(drop.x, drop.y - trail, drop.x, drop.y + radius);
+      gradient.addColorStop(0, "rgba(255,255,255,0)");
+      gradient.addColorStop(.72, `rgba(226,240,245,${drop.alpha * .32})`);
+      gradient.addColorStop(1, `rgba(255,255,255,${drop.alpha})`);
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.ellipse(drop.x, drop.y - trail * .38, radius * .28, trail * .5, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = `rgba(245,252,255,${drop.alpha})`;
+      context.beginPath();
+      context.ellipse(drop.x, drop.y, radius * .72, radius, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = `rgba(255,255,255,${drop.alpha * .9})`;
+      context.beginPath();
+      context.ellipse(drop.x - radius * .24, drop.y - radius * .28, radius * .18, radius * .35, -.25, 0, Math.PI * 2);
+      context.fill();
+    }
+    frame = requestAnimationFrame(draw);
+  };
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+  frame = requestAnimationFrame(draw);
+}
+
+async function initWindowRain() {
+  const scene = $("#window-scene");
+  const canvas = $("#window-rain-canvas");
+  const dropCanvas = $("#window-drop-canvas");
+  if (!scene || !canvas || !dropCanvas) return;
+  initFixedWindowDrops();
+
+  const supportsWebGL2 = Boolean(document.createElement("canvas").getContext("webgl2"));
+  if (!supportsWebGL2 || typeof window.RaindropFX !== "function") {
+    initFallbackWindowRain();
+    return;
+  }
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const backgroundCanvas = document.createElement("canvas");
+  const backgroundContext = backgroundCanvas.getContext("2d");
+  const transparentCanvas = document.createElement("canvas");
+  transparentCanvas.width = 2;
+  transparentCanvas.height = 2;
+  transparentCanvas.getContext("2d").clearRect(0, 0, 2, 2);
+  const backgroundImage = new Image();
+  let rainFx = null;
+  let dropFx = null;
+  let resizeTimer = 0;
+
+  const drawCover = (targetX, targetWidth, targetHeight) => {
+    const scale = Math.max(targetWidth / backgroundImage.naturalWidth, targetHeight / backgroundImage.naturalHeight);
+    const sourceWidth = targetWidth / scale;
+    const sourceHeight = targetHeight / scale;
+    const sourceX = (backgroundImage.naturalWidth - sourceWidth) / 2;
+    const sourceY = (backgroundImage.naturalHeight - sourceHeight) / 2;
+    backgroundContext.drawImage(backgroundImage, sourceX, sourceY, sourceWidth, sourceHeight, targetX, 0, targetWidth, targetHeight);
+  };
+
+  const renderBackgroundTiles = () => {
+    const rect = scene.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+    const tileWidth = Math.max(1, Math.round(rect.width * pixelRatio));
+    const height = Math.max(1, Math.round(rect.height * pixelRatio));
+    backgroundCanvas.width = tileWidth * 2;
+    backgroundCanvas.height = height;
+    backgroundContext.clearRect(0, 0, backgroundCanvas.width, height);
+    drawCover(0, tileWidth, height);
+    drawCover(tileWidth, tileWidth, height);
+    return { width: tileWidth * 2, height, pixelRatio };
+  };
+
+  const loadBackground = new Promise((resolve, reject) => {
+    backgroundImage.onload = resolve;
+    backgroundImage.onerror = reject;
+    backgroundImage.src = "assets/copy3.png";
+  });
+
+  try {
+    await loadBackground;
+    const size = renderBackgroundTiles();
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const dropWidth = Math.max(1, Math.round(scene.clientWidth * size.pixelRatio));
+    const dropHeight = Math.max(1, Math.round(scene.clientHeight * size.pixelRatio));
+    dropCanvas.width = dropWidth;
+    dropCanvas.height = dropHeight;
+
+    rainFx = new window.RaindropFX({
+      canvas,
+      background: backgroundCanvas,
+      width: size.width,
+      height: size.height,
+      spawnInterval: reducedMotion ? [0.22, 0.34] : [0.1, 0.16],
+      spawnSize: [1, 2],
+      spawnLimit: 1,
+      slipRate: reducedMotion ? 0.08 : 0.34,
+      motionInterval: [0.12, 0.4],
+      xShifting: [0, 0.07],
+      colliderSize: 1,
+      trailDropDensity: 0.2,
+      trailDropSize: [0.3, 0.5],
+      trailDistance: [20, 34],
+      trailSpread: 0.58,
+      initialSpread: 0.52,
+      shrinkRate: 0.01,
+      velocitySpread: 0.3,
+      evaporate: 12,
+      gravity: (reducedMotion ? 700 : 2200) * size.pixelRatio,
+      backgroundBlurSteps: 3,
+      backgroundWrapMode: "clamp",
+      mist: true,
+      mistColor: [0.78, 0.84, 0.86, 0.22],
+      mistTime: 7,
+      mistBlurStep: 4,
+      dropletsPerSeconds: 1,
+      dropletSize: [1, 2],
+      smoothRaindrop: [0.96, 0.99],
+      refractBase: 0.42,
+      refractScale: 0.62,
+      raindropCompose: "smoother",
+      raindropLightPos: [-1, 1, 2, 0],
+      raindropDiffuseLight: [0.13, 0.15, 0.17],
+      raindropShadowOffset: 0.48,
+      raindropEraserSize: [0.93, 1],
+      raindropSpecularLight: [0, 0, 0],
+      raindropSpecularShininess: 256,
+      raindropLightBump: 0.72
+    });
+    dropFx = new window.RaindropFX({
+      canvas: dropCanvas,
+      background: transparentCanvas,
+      width: dropWidth,
+      height: dropHeight,
+      spawnInterval: reducedMotion ? [0.22, 0.34] : [0.1, 0.16],
+      spawnSize: [48 * size.pixelRatio, 96 * size.pixelRatio],
+      spawnLimit: reducedMotion ? 480 : 1400,
+      slipRate: reducedMotion ? 0.08 : 0.34,
+      motionInterval: [0.12, 0.4],
+      xShifting: [0, 0.07],
+      colliderSize: 1,
+      trailDropDensity: 0.2,
+      trailDropSize: [0.3, 0.5],
+      trailDistance: [20, 34],
+      trailSpread: 0.58,
+      initialSpread: 0.52,
+      shrinkRate: 0.01,
+      velocitySpread: 0.3,
+      evaporate: 12,
+      gravity: (reducedMotion ? 700 : 2200) * size.pixelRatio,
+      backgroundBlurSteps: 1,
+      backgroundWrapMode: "clamp",
+      mist: false,
+      dropletsPerSeconds: reducedMotion ? 150 : 440,
+      dropletSize: [9 * size.pixelRatio, 25 * size.pixelRatio],
+      smoothRaindrop: [0.96, 0.99],
+      refractBase: 0.42,
+      refractScale: 0.62,
+      raindropCompose: "smoother",
+      raindropLightPos: [-1, 1, 2, 0],
+      raindropDiffuseLight: [0.13, 0.15, 0.17],
+      raindropShadowOffset: 0.48,
+      raindropEraserSize: [0.93, 1],
+      raindropSpecularLight: [0, 0, 0],
+      raindropSpecularShininess: 256,
+      raindropLightBump: 0.72
+    });
+
+    await Promise.all([rainFx.start(), dropFx.start()]);
+    scene.classList.add("webgl-rain");
+
+    const resize = async () => {
+      const nextSize = renderBackgroundTiles();
+      rainFx.resize(nextSize.width, nextSize.height);
+      rainFx.simulator.resize();
+      const nextDropWidth = Math.max(1, Math.round(scene.clientWidth * nextSize.pixelRatio));
+      const nextDropHeight = Math.max(1, Math.round(scene.clientHeight * nextSize.pixelRatio));
+      dropCanvas.width = nextDropWidth;
+      dropCanvas.height = nextDropHeight;
+      dropFx.resize(nextDropWidth, nextDropHeight);
+      dropFx.simulator.resize();
+      await Promise.all([rainFx.setBackground(backgroundCanvas), dropFx.setBackground(transparentCanvas)]);
+    };
+    window.addEventListener("resize", () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => { resize().catch(() => {}); }, 180);
+    }, { passive: true });
+  } catch (error) {
+    console.warn("RaindropFX unavailable; using the canvas fallback.", error);
+    rainFx?.destroy();
+    dropFx?.destroy();
+    scene.classList.remove("webgl-rain");
+    const fallbackCanvas = canvas.cloneNode(false);
+    canvas.replaceWith(fallbackCanvas);
+    dropCanvas.replaceWith(dropCanvas.cloneNode(false));
+    initFallbackWindowRain();
+  }
+}
+
+function initFallbackWindowRain() {
+  const canvas = $("#window-rain-canvas");
+  if (!canvas) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const drops = [];
+  const mistPatches = [
+    [0.12, 0.24, 0.28],
+    [0.72, 0.2, 0.24],
+    [0.46, 0.76, 0.34],
+    [0.9, 0.7, 0.22]
+  ];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motionScale = reducedMotion ? 0.35 : 1;
+  let width = 1;
+  let height = 1;
+  let pixelRatio = 1;
+  let lastTime = performance.now();
+
+  const random = (min, max) => min + Math.random() * (max - min);
+  const createDrop = (initial = false, large = Math.random() > 0.88) => {
+    const radius = large ? random(5, 14) : random(0.8, 2.5);
+    return {
+      x: random(0, width),
+      y: initial ? random(0, height) : random(-height * 0.2, -radius),
+      radius,
+      large,
+      stretch: large ? random(1.1, 1.7) : random(1, 1.35),
+      vx: random(-1.5, 1.5),
+      vy: (large ? random(34, 78) : random(4, 14)) * motionScale,
+      slipRate: random(0.08, 0.36),
+      phase: random(0, Math.PI * 2),
+      trail: [],
+      trailTimer: 0
+    };
+  };
+  const seedDrops = () => {
+    drops.length = 0;
+    for (let index = 0; index < 132; index += 1) drops.push(createDrop(true));
+  };
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    if (!drops.length) seedDrops();
+  };
+  const respawn = (drop) => {
+    const next = createDrop(false, drop.large);
+    Object.assign(drop, next);
+  };
+  const update = (delta, time) => {
+    drops.forEach((drop) => {
+      if (drop.large) {
+        drop.vy += 7 * delta * motionScale;
+        drop.vx += Math.sin(time * 0.001 + drop.phase) * drop.slipRate * delta * 5;
+        drop.trailTimer += delta;
+        if (drop.trailTimer > 0.08) {
+          drop.trailTimer = 0;
+          drop.trail.unshift({ x: drop.x, y: drop.y, size: drop.radius * random(.1, .2) });
+          if (drop.trail.length > 7) drop.trail.pop();
+        }
+      }
+      drop.x += drop.vx * delta;
+      drop.y += drop.vy * delta;
+      if (drop.y - drop.radius > height || drop.x < -40 || drop.x > width + 40) respawn(drop);
+    });
+  };
+  const drawMist = () => {
+    context.save();
+    context.globalCompositeOperation = "screen";
+    mistPatches.forEach(([x, y, size]) => {
+      const radius = Math.max(width, height) * size;
+      const gradient = context.createRadialGradient(width * x, height * y, 0, width * x, height * y, radius);
+      gradient.addColorStop(0, "rgba(255,255,255,.12)");
+      gradient.addColorStop(0.48, "rgba(229,240,243,.045)");
+      gradient.addColorStop(1, "rgba(229,240,243,0)");
+      context.fillStyle = gradient;
+      context.fillRect(width * x - radius, height * y - radius, radius * 2, radius * 2);
+    });
+    context.restore();
+  };
+  const drawDropShape = (x, y, radius, stretch, large) => {
+    const halfWidth = radius * (large ? .42 : .56);
+    const halfHeight = radius * stretch;
+    const top = y - halfHeight;
+    const bottom = y + halfHeight;
+    context.beginPath();
+    context.moveTo(x, top);
+    context.bezierCurveTo(x + halfWidth * .76, top + halfHeight * .22, x + halfWidth, y - halfHeight * .08, x + halfWidth, y + halfHeight * .32);
+    context.bezierCurveTo(x + halfWidth, bottom - halfHeight * .12, x + halfWidth * .46, bottom, x, bottom);
+    context.bezierCurveTo(x - halfWidth * .46, bottom, x - halfWidth, bottom - halfHeight * .12, x - halfWidth, y + halfHeight * .32);
+    context.bezierCurveTo(x - halfWidth, y - halfHeight * .08, x - halfWidth * .76, top + halfHeight * .22, x, top);
+    context.closePath();
+  };
+  const drawTinyTrail = (drop) => {
+    if (!drop.large || drop.trail.length < 2) return;
+    context.save();
+    context.globalCompositeOperation = "screen";
+    drop.trail.forEach((point, index) => {
+      const fade = 1 - index / drop.trail.length;
+      const size = point.size * fade;
+      if (size < .35) return;
+      const gradient = context.createRadialGradient(point.x - size * .35, point.y - size * .45, .1, point.x, point.y, size * 1.8);
+      gradient.addColorStop(0, `rgba(255,255,255,${.42 * fade})`);
+      gradient.addColorStop(.45, `rgba(175,205,212,${.18 * fade})`);
+      gradient.addColorStop(1, "rgba(116,151,161,0)");
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.ellipse(point.x, point.y, size * .7, size, 0, 0, Math.PI * 2);
+      context.fill();
+    });
+    context.restore();
+  };
+  const drawDrop = (drop) => {
+    const radius = drop.radius;
+    drawTinyTrail(drop);
+    if (drop.large) {
+      context.save();
+      context.beginPath();
+      context.moveTo(drop.x, drop.y - radius * drop.stretch * 1.25);
+      context.lineTo(drop.x, drop.y - radius * drop.stretch * .84);
+      context.strokeStyle = "rgba(55,91,102,.16)";
+      context.lineWidth = Math.max(.45, radius * .06);
+      context.lineCap = "round";
+      context.stroke();
+      context.restore();
+    }
+    const gradient = context.createLinearGradient(drop.x - radius, drop.y - radius * drop.stretch, drop.x + radius, drop.y + radius * drop.stretch);
+    gradient.addColorStop(0, drop.large ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.26)");
+    gradient.addColorStop(.26, drop.large ? "rgba(206,231,236,.12)" : "rgba(217,235,238,.13)");
+    gradient.addColorStop(.7, drop.large ? "rgba(88,128,140,.15)" : "rgba(102,141,151,.11)");
+    gradient.addColorStop(1, "rgba(43,76,87,.03)");
+    context.save();
+    context.fillStyle = gradient;
+    context.shadowColor = "rgba(31,65,77,.22)";
+    context.shadowBlur = drop.large ? 3 : 1.5;
+    drawDropShape(drop.x, drop.y, radius, drop.stretch, drop.large);
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = drop.large ? "rgba(42,78,89,.28)" : "rgba(73,111,121,.18)";
+    context.lineWidth = drop.large ? .8 : .5;
+    drawDropShape(drop.x, drop.y, radius, drop.stretch, drop.large);
+    context.stroke();
+    context.globalCompositeOperation = "screen";
+    context.fillStyle = drop.large ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.36)";
+    context.beginPath();
+    context.ellipse(drop.x - radius * .22, drop.y - radius * drop.stretch * .44, Math.max(.35, radius * .11), Math.max(.7, radius * drop.stretch * .24), -.35, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  };
+  const draw = () => {
+    context.clearRect(0, 0, width, height);
+    drawMist();
+    drops.forEach(drawDrop);
+  };
+  const frame = (time) => {
+    const delta = Math.min(0.04, Math.max(0, (time - lastTime) / 1000));
+    lastTime = time;
+    if (!document.hidden) {
+      update(delta, time);
+      draw();
+    }
+    requestAnimationFrame(frame);
+  };
+  resize();
+  window.addEventListener("resize", resize);
+  requestAnimationFrame(frame);
+}
+
+$("#open-manager").addEventListener("click", openManager);
+$("#close-manager").addEventListener("click", closeModals);
+$(".modal-backdrop").addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); });
+$("#markdown-input").addEventListener("input", updatePreview);
+$("#save-post").addEventListener("click", savePost);
+$("#download-post").addEventListener("click", downloadPostBackup);
+$("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#markdown-input").value = ""; updatePreview(); });
+$("#markdown-upload").addEventListener("change", async (event) => { const file = event.target.files[0]; if (!file) return; $("#markdown-input").value = await file.text(); $("#post-title-input").value = file.name.replace(/\.markdown?$|\.md$/i, ""); updatePreview(); });
+$("#image-upload").addEventListener("change", (event) => { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { $("#markdown-input").value += `\n\n![${file.name}](${reader.result})\n`; updatePreview(); }; reader.readAsDataURL(file); });
+$("#save-todo").addEventListener("click", () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; todos.push({ id: Date.now(), text, dueDate: dateInput.value || toLocalISO(new Date()), done: false }); setStored("keyi-todos", todos); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); });
+$("#add-todo").addEventListener("click", () => { openManager(); $("[data-manager-tab='todo']").click(); });
+$("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
+$("#calendar-next").addEventListener("click", () => moveCalendar(1));
+$("#calendar-today").addEventListener("click", resetCalendarToCurrentMonth);
+$$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".manager-tab").forEach((item) => item.classList.toggle("active", item === tab)); $$(".manager-view").forEach((view) => view.classList.toggle("active", view.id === `manager-${tab.dataset.managerTab}`)); }));
+window.addEventListener("hashchange", renderRoute);
+
+$("#todo-date").value = toLocalISO(new Date());
+renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowGlass(); initWindowRain();
+setInterval(() => {
+  const now = new Date();
+  $("#footer-clock").textContent = now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  const monthKey = `${now.getFullYear()}-${now.getMonth()}`;
+  if (monthKey !== observedMonth) {
+    observedMonth = monthKey;
+    if (calendarTracksCurrentMonth) resetCalendarToCurrentMonth();
+  }
+}, 1000);
