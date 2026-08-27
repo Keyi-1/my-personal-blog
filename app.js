@@ -517,6 +517,7 @@ function renderRoute() {
   const postId = route.startsWith("post/") ? route.slice(5) : "";
   const showingArticle = Boolean(postId && getPost(postId));
   const showingArchive = route === "articles";
+  document.body.classList.toggle("reading-view", showingArticle || showingArchive);
   $("#home").hidden = showingArticle || showingArchive;
   $("#archive-view").hidden = !showingArchive;
   $("#article-view").hidden = !showingArticle;
@@ -581,58 +582,6 @@ function initWeather() {
 function initTheme() {
   if (getStored("keyi-theme", "light") === "dark") document.body.classList.add("dark");
   $("#theme-toggle").addEventListener("click", () => { document.body.classList.toggle("dark"); setStored("keyi-theme", document.body.classList.contains("dark") ? "dark" : "light"); });
-}
-
-function initWindowGlass() {
-  const scene = $("#window-scene");
-  const fog = scene?.querySelector(".window-fog");
-  const clearTrack = scene?.querySelector(".window-clear-track");
-  if (!scene || !fog) return;
-  let frame = 0;
-  let targetX = window.innerWidth / 2;
-  let targetY = window.innerHeight / 2;
-  let pointerClientX = targetX;
-  let pointerClientY = targetY;
-  let currentX = targetX;
-  let currentY = targetY;
-  const render = () => {
-    currentX += (targetX - currentX) * 0.18;
-    currentY += (targetY - currentY) * 0.18;
-    scene.style.setProperty("--cursor-x", currentX + "px");
-    scene.style.setProperty("--cursor-y", currentY + "px");
-    if (clearTrack) {
-      const clearRect = clearTrack.getBoundingClientRect();
-      scene.style.setProperty("--clear-x", (pointerClientX - clearRect.left) + "px");
-      scene.style.setProperty("--clear-y", (pointerClientY - clearRect.top) + "px");
-    }
-    frame = Math.abs(targetX - currentX) + Math.abs(targetY - currentY) > 0.2 ? requestAnimationFrame(render) : 0;
-  };
-  const revealAt = (event) => {
-    const rect = scene.getBoundingClientRect();
-    pointerClientX = event.clientX;
-    pointerClientY = event.clientY;
-    targetX = Math.max(0, Math.min(rect.width, pointerClientX - rect.left));
-    targetY = Math.max(0, Math.min(rect.height, pointerClientY - rect.top));
-    fog.classList.add("active");
-    scene.classList.add("revealing");
-    if (!frame) frame = requestAnimationFrame(render);
-  };
-  window.addEventListener("pointermove", revealAt);
-  window.addEventListener("pointerdown", revealAt);
-  window.addEventListener("blur", () => {
-    fog.classList.remove("active");
-    scene.classList.remove("revealing");
-  });
-  window.addEventListener("resize", () => {
-    if (!fog.classList.contains("active")) {
-      targetX = window.innerWidth / 2;
-      targetY = window.innerHeight / 2;
-      pointerClientX = targetX;
-      pointerClientY = targetY;
-      currentX = targetX;
-      currentY = targetY;
-    }
-  });
 }
 
 function initFixedWindowDrops() {
@@ -1056,7 +1005,7 @@ $$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".m
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());
-renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowGlass(); initWindowRain();
+renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
 setInterval(() => {
   const now = new Date();
   $("#footer-clock").textContent = now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
