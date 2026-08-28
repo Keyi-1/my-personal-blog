@@ -898,7 +898,7 @@ async function initWindowRain() {
 
   const renderBackgroundTiles = () => {
     const rect = scene.getBoundingClientRect();
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1);
     const tileWidth = Math.max(1, Math.round(rect.width * pixelRatio));
     const height = Math.max(1, Math.round(rect.height * pixelRatio));
     backgroundCanvas.width = tileWidth * 2;
@@ -946,12 +946,12 @@ async function initWindowRain() {
       velocitySpread: 0.3,
       evaporate: 12,
       gravity: (reducedMotion ? 700 : 2200) * size.pixelRatio,
-      backgroundBlurSteps: 3,
+      backgroundBlurSteps: 2,
       backgroundWrapMode: "clamp",
-      mist: true,
-      mistColor: [0.78, 0.84, 0.86, 0.22],
-      mistTime: 7,
-      mistBlurStep: 4,
+      mist: false,
+      mistColor: [0.78, 0.84, 0.86, 0],
+      mistTime: 0,
+      mistBlurStep: 2,
       dropletsPerSeconds: 1,
       dropletSize: [1, 2],
       smoothRaindrop: [0.96, 0.99],
@@ -973,7 +973,7 @@ async function initWindowRain() {
       height: dropHeight,
       spawnInterval: reducedMotion ? [0.22, 0.34] : [0.1, 0.16],
       spawnSize: [48 * size.pixelRatio, 96 * size.pixelRatio],
-      spawnLimit: reducedMotion ? 480 : 1400,
+      spawnLimit: reducedMotion ? 320 : 900,
       slipRate: reducedMotion ? 0.08 : 0.34,
       motionInterval: [0.12, 0.4],
       xShifting: [0, 0.07],
@@ -990,7 +990,7 @@ async function initWindowRain() {
       backgroundBlurSteps: 1,
       backgroundWrapMode: "clamp",
       mist: false,
-      dropletsPerSeconds: reducedMotion ? 150 : 440,
+      dropletsPerSeconds: reducedMotion ? 100 : 280,
       dropletSize: [9 * size.pixelRatio, 25 * size.pixelRatio],
       smoothRaindrop: [0.96, 0.99],
       refractBase: 0.42,
