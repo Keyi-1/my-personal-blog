@@ -240,6 +240,7 @@ calendarCursor.setHours(12, 0, 0, 0);
 let calendarTracksCurrentMonth = true;
 let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
 setStored("keyi-todos", todos);
+let editorMedia = {};
 
 function renderIcons() {
   if (window.lucide) window.lucide.createIcons();
@@ -271,17 +272,134 @@ function escapeText(value) {
   return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-function markdownToHtml(markdown) {
+function normalizeMarkdownLinkSyntax(markdown) {
+  const protectedSegments = [];
+  const protect = (match) => {
+    protectedSegments.push(match);
+    return `\u0000MD_PROTECTED_${protectedSegments.length - 1}\u0000`;
+  };
+
+  // Do not rewrite links inside fenced or inline code, where the source text is literal.
+  let source = markdown.replace(/(`{3,}[\s\S]*?`{3,}|`[^`\n]+`)/g, protect);
+  source = source.replace(/\[([^\]\n]+)\]\\\(([^)\n]+)\\?\)/g, "[$1]($2)");
+  source = source.replace(/!\[\[([^\]\n]+)\]\]|\[\[([^\]\n]+)\]\]/g, (match, imageTarget, linkTarget) => {
+    if (imageTarget) return match;
+    const [targetAndHeading, customLabel] = linkTarget.split("|");
+    const [target, heading] = targetAndHeading.split("#");
+    const post = findPostByTarget(target);
+    if (!post) return match;
+    const label = (customLabel || target).trim().replace(/[\\[\]]/g, "\\$&");
+    const href = `#post/${encodeURIComponent(post.id)}${heading ? `?heading=${encodeURIComponent(heading.trim())}` : ""}`;
+    return `[${label}](${href})`;
+  });
+
+  return source.replace(/\u0000MD_PROTECTED_(\d+)\u0000/g, (_, index) => protectedSegments[Number(index)]);
+}
+
+function findPostByTarget(target) {
+  const normalizedTarget = String(target || "").trim().replace(/\.md$/i, "");
+  return [featuredPost, ...posts].find((post) => post.id === normalizedTarget || post.title === normalizedTarget);
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function normalizeMediaKey(value) {
+  const rawValue = String(value || "");
+  let decodedValue = rawValue;
+  try { decodedValue = decodeURIComponent(rawValue); } catch { /* Keep filenames containing a literal percent sign usable. */ }
+  return decodedValue.replaceAll("\\", "/").replace(/^\.\//, "").trim();
+}
+
+function mediaLookup(media, value) {
+  const key = normalizeMediaKey(value);
+  const basename = key.split("/").pop();
+  return media[key] || media[key.toLowerCase()] || media[basename] || media[basename.toLowerCase()];
+}
+
+function resolveMarkdownMedia(markdown, media = {}) {
+  if (!Object.keys(media).length) return markdown;
+  const protectedSegments = [];
+  const protect = (match) => {
+    protectedSegments.push(match);
+    return `\u0000MEDIA_PROTECTED_${protectedSegments.length - 1}\u0000`;
+  };
+  let source = markdown.replace(/(`{3,}[\s\S]*?`{3,}|`[^`\n]+`)/g, protect);
+  source = source.replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (match, rawPath, rawSize) => {
+    const key = normalizeMediaKey(rawPath);
+    if (!mediaLookup(media, key)) return match;
+    const size = /^\d+(?:\.\d+)?(?:px)?$/i.test(String(rawSize || "").trim()) ? String(rawSize).trim().replace(/px$/i, "") : "";
+    return `![${key}](media:${encodeURIComponent(key)}${size ? `?width=${size}` : ""})`;
+  });
+  source = source.replace(/!\[([^\]]*)\]\((?!media:)([^)\n]+)\)/g, (match, alt, rawPath) => {
+    const path = rawPath.trim().replace(/^<|>$/g, "");
+    const key = normalizeMediaKey(path);
+    return mediaLookup(media, key) ? `![${alt}](media:${encodeURIComponent(key)})` : match;
+  });
+  return source.replace(/\u0000MEDIA_PROTECTED_(\d+)\u0000/g, (_, index) => protectedSegments[Number(index)]);
+}
+
+function mediaMarkdownToHtml(markdown, media = {}) {
+  if (!Object.keys(media).length) return markdown;
+  return markdown.replace(/!\[([^\]]*)\]\(media:([^)?\s]+)(?:\?width=(\d+(?:\.\d+)?))?\)/g, (match, alt, encodedKey, width) => {
+    const key = normalizeMediaKey(encodedKey);
+    const dataUrl = mediaLookup(media, key);
+    if (!dataUrl) return match;
+    return `<img src="${escapeAttribute(dataUrl)}" alt="${escapeAttribute(alt)}"${width ? ` width="${width}"` : ""} />`;
+  });
+}
+
+function markdownToHtml(markdown, media = {}) {
+  markdown = mediaMarkdownToHtml(markdown, media);
   if (!markdown.trim()) return "<p class=\"empty-state\">开始写下第一行文字吧。</p>";
   if (window.marked) {
-    const html = window.marked.parse(markdown, { breaks: true, gfm: true });
+    const html = window.marked.parse(normalizeMarkdownLinkSyntax(markdown), { breaks: true, gfm: true, headerIds: true });
     return window.DOMPurify ? window.DOMPurify.sanitize(html) : html;
   }
   return `<p>${markdown.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>")}</p>`;
 }
 
+function slugifyHeading(text) {
+  return String(text).trim().toLowerCase().replace(/[^\p{L}\p{N}\u4e00-\u9fff -]/gu, "").replace(/[\s-]+/g, "-") || "section";
+}
+
+function enhanceMarkdownLinks(container) {
+  const usedHeadingIds = new Set();
+  container.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((heading) => {
+    const baseId = heading.id || slugifyHeading(heading.textContent);
+    let id = baseId;
+    let suffix = 2;
+    while (usedHeadingIds.has(id)) id = `${baseId}-${suffix++}`;
+    usedHeadingIds.add(id);
+    heading.id = id;
+  });
+
+  container.querySelectorAll("a[href]").forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    if (/^https?:\/\//i.test(href)) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.classList.add("external-link");
+    }
+  });
+}
+
 function renderMath(container) {
-  if (window.renderMathInElement) window.renderMathInElement(container, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "\\(", right: "\\)", display: false }] });
+  if (!window.renderMathInElement) return;
+  window.renderMathInElement(container, {
+    delimiters: [
+      { left: "$$", right: "$$", display: true },
+      { left: "\\(", right: "\\)", display: false },
+      { left: "$", right: "$", display: false }
+    ],
+    throwOnError: false
+  });
 }
 
 function enhanceObsidianCallouts(container) {
@@ -372,8 +490,9 @@ function enhanceCodeBlocks(container) {
   renderIcons();
 }
 
-function renderMarkdown(container, markdown) {
-  container.innerHTML = markdownToHtml(markdown);
+function renderMarkdown(container, markdown, media = {}) {
+  container.innerHTML = markdownToHtml(markdown, media);
+  enhanceMarkdownLinks(container);
   enhanceObsidianCallouts(container);
   renderMath(container);
   enhanceCodeBlocks(container);
@@ -501,12 +620,16 @@ function resetCalendarToCurrentMonth() {
   renderCalendar();
 }
 
-function openReader(id) {
+function openReader(id, headingTarget = "") {
   const post = getPost(id);
   if (!post) return;
   $("#article-title").textContent = post.title;
   $("#article-meta").textContent = `${post.date} · ${readingTimeLabel(post)}`;
-  renderMarkdown($("#article-content"), post.body);
+  renderMarkdown($("#article-content"), post.body, post.media || {});
+  if (headingTarget) {
+    const targetId = slugifyHeading(headingTarget);
+    window.requestAnimationFrame(() => $("#article-content").querySelector(`#${CSS.escape(targetId)}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 }
 
 function openManager() { $("#manager-modal").hidden = false; $("#post-title-input").focus(); }
@@ -514,7 +637,8 @@ function closeModals() { $("#manager-modal").hidden = true; }
 
 function renderRoute() {
   const route = decodeURIComponent(window.location.hash.slice(1));
-  const postId = route.startsWith("post/") ? route.slice(5) : "";
+  const [postRoute, query = ""] = route.split("?");
+  const postId = postRoute.startsWith("post/") ? postRoute.slice(5) : "";
   const showingArticle = Boolean(postId && getPost(postId));
   const showingArchive = route === "articles";
   document.body.classList.toggle("reading-view", showingArticle || showingArchive);
@@ -523,22 +647,23 @@ function renderRoute() {
   $("#article-view").hidden = !showingArticle;
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === (showingArticle || showingArchive ? "articles" : "home")));
   if (showingArchive) renderArchive();
-  if (showingArticle) openReader(postId);
+  if (showingArticle) openReader(postId, new URLSearchParams(query).get("heading"));
   if (showingArticle || showingArchive) window.scrollTo(0, 0);
 }
 
-function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value); }
+function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value, editorMedia); }
 
 function savePost() {
   const title = $("#post-title-input").value.trim() || "未命名文章";
   const body = $("#markdown-input").value.trim() || "暂时还没有正文。";
-  const newPost = { id: `note-${Date.now()}`, title, date: new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt: body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68), body };
+  const newPost = { id: `note-${Date.now()}`, title, date: new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt: body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68), body, media: editorMedia };
   posts = [newPost, ...posts];
   const saved = setStored("keyi-posts", posts);
   renderPosts();
   $("#editor-status").textContent = saved ? `已保存到当前浏览器 · ${readingTimeLabel(newPost)}` : "浏览器未允许本地保存，请下载备份";
   $("#post-title-input").value = "";
   $("#markdown-input").value = "";
+  editorMedia = {};
   updatePreview();
 }
 
@@ -993,9 +1118,35 @@ $(".modal-backdrop").addEventListener("click", (event) => { if (event.target ===
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
-$("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#markdown-input").value = ""; updatePreview(); });
-$("#markdown-upload").addEventListener("change", async (event) => { const file = event.target.files[0]; if (!file) return; $("#markdown-input").value = await file.text(); $("#post-title-input").value = file.name.replace(/\.markdown?$|\.md$/i, ""); updatePreview(); });
-$("#image-upload").addEventListener("change", (event) => { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { $("#markdown-input").value += `\n\n![${file.name}](${reader.result})\n`; updatePreview(); }; reader.readAsDataURL(file); });
+$("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#markdown-input").value = ""; editorMedia = {}; updatePreview(); });
+$("#markdown-upload").addEventListener("change", async (event) => {
+  const files = [...event.target.files];
+  const markdownFile = files.find((file) => /\.markdown?$|\.md$/i.test(file.name));
+  if (!markdownFile) return;
+  const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+  const imageEntries = await Promise.all(imageFiles.map(async (file) => [file.name, await readFileAsDataUrl(file)]));
+  editorMedia = Object.fromEntries(imageEntries);
+  $("#markdown-input").value = resolveMarkdownMedia(await markdownFile.text(), editorMedia);
+  $("#post-title-input").value = markdownFile.name.replace(/\.markdown?$|\.md$/i, "");
+  updatePreview();
+  $("#editor-status").textContent = imageFiles.length ? `已导入 Markdown 和 ${imageFiles.length} 张图片` : "已导入 Markdown；未选择配套图片";
+  event.target.value = "";
+});
+$("#image-upload").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const key = file.name;
+  editorMedia[key] = await readFileAsDataUrl(file);
+  const input = $("#markdown-input");
+  const insertion = `![${file.name}](media:${encodeURIComponent(key)})`;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  input.value = `${input.value.slice(0, start)}${insertion}${input.value.slice(end)}`;
+  input.focus();
+  input.setSelectionRange(start + insertion.length, start + insertion.length);
+  updatePreview();
+  event.target.value = "";
+});
 $("#save-todo").addEventListener("click", () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; todos.push({ id: Date.now(), text, dueDate: dateInput.value || toLocalISO(new Date()), done: false }); setStored("keyi-todos", todos); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); });
 $("#add-todo").addEventListener("click", () => { openManager(); $("[data-manager-tab='todo']").click(); });
 $("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
