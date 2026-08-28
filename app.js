@@ -225,10 +225,12 @@ const setStored = (key, value) => {
   }
 };
 
+let postOverrides = getStored("keyi-post-overrides", {});
+let deletedPostIds = new Set(getStored("keyi-deleted-posts", []));
 let posts = getStored("keyi-posts", defaultPosts);
 const defaultPostIds = new Set(defaultPosts.map((post) => post.id));
 // Keep manager-created posts, while always using the latest app.js version of built-in posts.
-posts = [...posts.filter((post) => !defaultPostIds.has(post.id)), ...defaultPosts];
+posts = [...posts.filter((post) => !defaultPostIds.has(post.id)), ...defaultPosts].map(mergePostOverride).filter((post) => !deletedPostIds.has(post.id));
 setStored("keyi-posts", posts);
 let todos = getStored("keyi-todos", defaultTodos).map((todo, index) => ({
   ...todo,
@@ -241,6 +243,15 @@ let calendarTracksCurrentMonth = true;
 let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
 setStored("keyi-todos", todos);
 let editorMedia = {};
+let editingPostId = null;
+
+function mergePostOverride(post) {
+  return postOverrides[post.id] ? { ...post, ...postOverrides[post.id] } : post;
+}
+
+function getAllPosts() {
+  return [mergePostOverride(featuredPost), ...posts.map(mergePostOverride)].filter((post) => !deletedPostIds.has(post.id));
+}
 
 function renderIcons() {
   if (window.lucide) window.lucide.createIcons();
@@ -298,7 +309,7 @@ function normalizeMarkdownLinkSyntax(markdown) {
 
 function findPostByTarget(target) {
   const normalizedTarget = String(target || "").trim().replace(/\.md$/i, "");
-  return [featuredPost, ...posts].find((post) => post.id === normalizedTarget || post.title === normalizedTarget);
+  return getAllPosts().find((post) => post.id === normalizedTarget || post.title === normalizedTarget);
 }
 
 function readFileAsDataUrl(file) {
@@ -516,7 +527,7 @@ function readingTimeLabel(post) {
 }
 
 function getPost(id) {
-  return id === featuredPost.id ? featuredPost : posts.find((post) => post.id === id);
+  return getAllPosts().find((post) => post.id === id);
 }
 
 function renderPosts() {
@@ -525,7 +536,7 @@ function renderPosts() {
 }
 
 function renderArchive() {
-  const allPosts = [featuredPost, ...posts];
+  const allPosts = getAllPosts();
   $("#archive-count").textContent = `${allPosts.length} 篇记录`;
   $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.date}</span><span>${readingTimeLabel(post)}</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
@@ -632,7 +643,48 @@ function openReader(id, headingTarget = "") {
   }
 }
 
-function openManager() { $("#manager-modal").hidden = false; $("#post-title-input").focus(); }
+function renderManagerPosts() {
+  const list = $("#manager-post-list");
+  if (!list) return;
+  const allPosts = getAllPosts();
+  list.innerHTML = allPosts.length ? allPosts.map((post) => `<article class="manager-post-item"><div><strong>${escapeHtml(post.title)}</strong><span>${escapeHtml(post.date)} · ${escapeHtml(post.excerpt || "无简介")}</span></div><div class="manager-post-actions"><button class="text-button" type="button" data-edit-post="${escapeAttribute(post.id)}"><i data-lucide="pencil"></i>编辑</button><button class="delete-button" type="button" data-delete-post="${escapeAttribute(post.id)}" aria-label="删除 ${escapeAttribute(post.title)}"><i data-lucide="trash-2"></i></button></div></article>`).join("") : '<p class="empty-state">还没有已保存的文章。</p>';
+  list.querySelectorAll("[data-edit-post]").forEach((button) => button.addEventListener("click", () => startEditingPost(button.dataset.editPost)));
+  list.querySelectorAll("[data-delete-post]").forEach((button) => button.addEventListener("click", () => deletePost(button.dataset.deletePost)));
+  renderIcons();
+}
+
+function startEditingPost(id) {
+  const post = getPost(id);
+  if (!post) return;
+  editingPostId = post.id;
+  $("#post-title-input").value = post.title;
+  $("#post-excerpt-input").value = post.excerpt || "";
+  $("#markdown-input").value = post.body || "";
+  editorMedia = { ...(post.media || {}) };
+  $("#editor-status").textContent = `正在编辑：${post.title}`;
+  $("[data-manager-tab='editor']").click();
+  updatePreview();
+  $("#post-title-input").focus();
+}
+
+function deletePost(id) {
+  const post = getPost(id);
+  if (!post || !window.confirm(`确定删除文章“${post.title}”吗？`)) return;
+  deletedPostIds.add(id);
+  posts = posts.filter((item) => item.id !== id);
+  const overrideData = { ...postOverrides };
+  delete overrideData[id];
+  postOverrides = overrideData;
+  setStored("keyi-posts", posts);
+  setStored("keyi-post-overrides", postOverrides);
+  setStored("keyi-deleted-posts", [...deletedPostIds]);
+  if (editingPostId === id) $("#clear-editor").click();
+  renderPosts();
+  renderArchive();
+  renderManagerPosts();
+}
+
+function openManager() { $("#manager-modal").hidden = false; renderManagerPosts(); $("#post-title-input").focus(); }
 function closeModals() { $("#manager-modal").hidden = true; }
 
 function renderRoute() {
@@ -656,14 +708,32 @@ function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-i
 function savePost() {
   const title = $("#post-title-input").value.trim() || "未命名文章";
   const body = $("#markdown-input").value.trim() || "暂时还没有正文。";
-  const newPost = { id: `note-${Date.now()}`, title, date: new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt: body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68), body, media: editorMedia };
-  posts = [newPost, ...posts];
+  const excerpt = $("#post-excerpt-input").value.trim() || body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68);
+  const isEditing = Boolean(editingPostId);
+  const previousPost = isEditing ? getPost(editingPostId) : null;
+  const newPost = { id: previousPost?.id || `note-${Date.now()}`, title, date: previousPost?.date || new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt, body, media: editorMedia };
+  if (isEditing && previousPost) {
+    if (defaultPostIds.has(newPost.id) || newPost.id === featuredPost.id) {
+      postOverrides[newPost.id] = { title, excerpt, body, media: editorMedia };
+    } else {
+      posts = posts.map((post) => post.id === newPost.id ? newPost : post);
+    }
+    deletedPostIds.delete(newPost.id);
+  } else {
+    posts = [newPost, ...posts];
+  }
   const saved = setStored("keyi-posts", posts);
+  setStored("keyi-post-overrides", postOverrides);
+  setStored("keyi-deleted-posts", [...deletedPostIds]);
   renderPosts();
+  renderArchive();
+  renderManagerPosts();
   $("#editor-status").textContent = saved ? `已保存到当前浏览器 · ${readingTimeLabel(newPost)}` : "浏览器未允许本地保存，请下载备份";
   $("#post-title-input").value = "";
+  $("#post-excerpt-input").value = "";
   $("#markdown-input").value = "";
   editorMedia = {};
+  editingPostId = null;
   updatePreview();
 }
 
@@ -1118,7 +1188,7 @@ $(".modal-backdrop").addEventListener("click", (event) => { if (event.target ===
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
-$("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#markdown-input").value = ""; editorMedia = {}; updatePreview(); });
+$("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#post-excerpt-input").value = ""; $("#markdown-input").value = ""; editorMedia = {}; editingPostId = null; $("#editor-status").textContent = "本地预览模式"; updatePreview(); });
 $("#markdown-upload").addEventListener("change", async (event) => {
   const files = [...event.target.files];
   const markdownFile = files.find((file) => /\.markdown?$|\.md$/i.test(file.name));
