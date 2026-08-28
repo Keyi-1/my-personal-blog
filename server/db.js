@@ -7,23 +7,28 @@ fs.mkdirSync(path.dirname(config.databasePath), { recursive: true });
 export const db = new Database(config.databasePath);
 db.pragma("foreign_keys = ON");
 db.pragma("journal_mode = WAL");
-db.exec(`
-  CREATE TABLE IF NOT EXISTS admins (
-    id INTEGER PRIMARY KEY,
-    username TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS sessions (
-    id INTEGER PRIMARY KEY,
-    admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE,
-    token_hash TEXT NOT NULL UNIQUE,
-    csrf_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    last_seen_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash);
-  CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
-`);
+
+db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
+const migrations = [
+  [1, `
+    CREATE TABLE IF NOT EXISTS admins (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (id INTEGER PRIMARY KEY, admin_id INTEGER NOT NULL REFERENCES admins(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, csrf_hash TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash);
+    CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+  `],
+  [2, `
+    CREATE TABLE posts (id TEXT PRIMARY KEY, title TEXT NOT NULL, excerpt TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, published_on TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')), is_featured INTEGER NOT NULL DEFAULT 0 CHECK (is_featured IN (0, 1)), sort_order INTEGER NOT NULL DEFAULT 0, media_json TEXT NOT NULL DEFAULT '{}', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
+    CREATE UNIQUE INDEX idx_posts_one_featured ON posts(is_featured) WHERE is_featured = 1 AND deleted_at IS NULL;
+    CREATE INDEX idx_posts_public_order ON posts(status, deleted_at, is_featured, sort_order, published_on);
+    CREATE TABLE todos (id TEXT PRIMARY KEY, text TEXT NOT NULL, due_date TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)), sort_order INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
+    CREATE INDEX idx_todos_public_order ON todos(deleted_at, sort_order, due_date);
+    CREATE TABLE content_imports (id INTEGER PRIMARY KEY, source_sha256 TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL, post_count INTEGER NOT NULL, todo_count INTEGER NOT NULL, imported_by INTEGER REFERENCES admins(id), imported_at TEXT NOT NULL);
+  `]
+];
+for (const [version, sql] of migrations) {
+  if (db.prepare("SELECT 1 FROM schema_migrations WHERE version = ?").get(version)) continue;
+  db.transaction(() => {
+    db.exec(sql);
+    db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(version, new Date().toISOString());
+  })();
+}

@@ -6,15 +6,17 @@ import { db } from "./db.js";
 import { cleanExpiredSessions } from "./auth/service.js";
 import { currentSession, requireAdmin, requireCsrf, sameOrigin } from "./auth/middleware.js";
 import authRoutes from "./auth/routes.js";
+import contentRoutes from "./content/routes.js";
 
 const app = express();
 app.locals.config = config;
 app.set("trust proxy", config.trustProxy);
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "8mb" }));
 app.use(cookieParser());
 app.use(currentSession);
 app.use("/api/auth", authRoutes);
+app.use("/api", contentRoutes);
 app.get("/api/health", (_req, res) => res.json({ ok: true, database: db.open ? "ok" : "unavailable" }));
 app.get("/api/admin/ping", requireAdmin, requireCsrf, sameOrigin, (_req, res) => res.json({ ok: true }));
 app.use(express.static(config.publicDir, { extensions: ["html"] }));

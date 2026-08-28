@@ -7,7 +7,7 @@ const usernameFlag = process.argv.indexOf("--username");
 const cliUsername = usernameFlag >= 0 ? process.argv[usernameFlag + 1] : "";
 const rl = readline.createInterface({ input, output });
 const username = (cliUsername || await rl.question("管理员用户名（默认 keyi）：") || "keyi").trim().toLowerCase();
-const password = await rl.question("管理员密码（输入 Keyi8051）：", { hideEchoBack: true });
+const password = await rl.question("管理员密码（请使用密码管理器生成的高强度密码）：", { hideEchoBack: true });
 rl.close();
 if (!/^[a-z0-9_-]{3,32}$/.test(username)) throw new Error("用户名只能包含小写字母、数字、下划线或短横线（3-32 位）");
 if (password.length < 8) throw new Error("密码至少需要 8 位");

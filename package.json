@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "import-local": "node scripts/import-local-content.js",
+    "export-content": "node scripts/export-content.js"
   },
   "dependencies": {
     "argon2": "^0.31.2",

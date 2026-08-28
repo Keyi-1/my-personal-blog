@@ -225,23 +225,15 @@ const setStored = (key, value) => {
   }
 };
 
-let postOverrides = getStored("keyi-post-overrides", {});
-let deletedPostIds = new Set(getStored("keyi-deleted-posts", []));
-let posts = getStored("keyi-posts", defaultPosts);
-const defaultPostIds = new Set(defaultPosts.map((post) => post.id));
-// Keep manager-created posts, while always using the latest app.js version of built-in posts.
-posts = [...posts.filter((post) => !defaultPostIds.has(post.id)), ...defaultPosts].map(mergePostOverride).filter((post) => !deletedPostIds.has(post.id));
-setStored("keyi-posts", posts);
-let todos = getStored("keyi-todos", defaultTodos).map((todo, index) => ({
-  ...todo,
-  dueDate: todo.dueDate || dateWithOffset(todo.due === "TODAY" ? 0 : todo.due === "THIS WEEK" ? 4 + index : 12 + index)
-}));
+let posts = [];
+let todos = [];
+let adminPosts = [];
+const postDetails = new Map();
 let calendarCursor = new Date();
 calendarCursor.setDate(1);
 calendarCursor.setHours(12, 0, 0, 0);
 let calendarTracksCurrentMonth = true;
 let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
-setStored("keyi-todos", todos);
 let editorMedia = {};
 let editingPostId = null;
 const authState = { authenticated: false, csrfToken: "", admin: null };
@@ -262,15 +254,28 @@ async function refreshAuth() {
   try { Object.assign(authState, await apiFetch("/api/auth/session")); if (authState.admin) $("#manager-identity").textContent = `已登录：${authState.admin.username}`; } catch { authState.authenticated = false; }
 }
 
+async function loadContent() {
+  try {
+    const [postData, todoData] = await Promise.all([apiFetch("/api/posts"), apiFetch("/api/todos")]);
+    posts = postData.posts || [];
+    todos = todoData.todos || [];
+    renderPosts(); renderArchive(); renderRoute(); renderTodos();
+  } catch (error) {
+    posts = []; todos = [];
+    renderPosts(); renderArchive(); renderTodos();
+    const message = `内容暂时无法加载：${error.message}`;
+    ["#post-list", "#todo-list", "#archive-list"].forEach((selector) => { const element = $(selector); if (element) element.innerHTML = `<p class="empty-state">${escapeHtml(message)}，请刷新重试。</p>`; });
+  }
+}
+
+async function loadAdminPosts() {
+  if (!authState.authenticated) return;
+  try { adminPosts = (await apiFetch("/api/admin/posts")).posts || []; renderManagerPosts(); } catch (error) { if (authState.authenticated) $("#editor-status").textContent = error.message; }
+}
+
 function openLogin() { $("#login-modal").hidden = false; $("#login-status").textContent = ""; $("#login-password").focus(); }
 
-function mergePostOverride(post) {
-  return postOverrides[post.id] ? { ...post, ...postOverrides[post.id] } : post;
-}
-
-function getAllPosts() {
-  return [mergePostOverride(featuredPost), ...posts.map(mergePostOverride)].filter((post) => !deletedPostIds.has(post.id));
-}
+function getAllPosts() { return [...posts].sort((a, b) => String(b.publishedOn).localeCompare(String(a.publishedOn)) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0)); }
 
 function renderIcons() {
   if (window.lucide) window.lucide.createIcons();
@@ -546,18 +551,19 @@ function readingTimeLabel(post) {
 }
 
 function getPost(id) {
-  return getAllPosts().find((post) => post.id === id);
+  return postDetails.get(id) || getAllPosts().find((post) => post.id === id);
 }
 
 function renderPosts() {
-  $("#post-list").innerHTML = posts.map((post) => `<article class="post-item"><div class="post-meta"><span>${post.date}</span><span>${readingTimeLabel(post)}</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${post.id}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  const latestPosts = getAllPosts().filter((post) => post.id !== "featured").slice(0, 3);
+  $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${post.id}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
 function renderArchive() {
   const allPosts = getAllPosts();
   $("#archive-count").textContent = `${allPosts.length} 篇记录`;
-  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.date}</span><span>${readingTimeLabel(post)}</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
@@ -588,10 +594,10 @@ function renderTodos() {
   const percentage = todos.length ? Math.round(completed / todos.length * 100) : 0;
   $("#todo-progress-value").textContent = `${percentage}%`;
   $("#todo-progress-bar").style.width = `${percentage}%`;
-  $("#todo-list").innerHTML = todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
+  $("#todo-list").innerHTML = todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
   $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${todo.id}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
-  $$('[data-todo-id]').forEach((input) => input.addEventListener("change", () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (item) item.done = input.checked; setStored("keyi-todos", todos); renderTodos(); renderIcons(); }));
-  $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", () => { todos = todos.filter((todo) => String(todo.id) !== button.dataset.deleteTodo); setStored("keyi-todos", todos); renderTodos(); renderIcons(); }));
+  $$('[data-todo-id]').forEach((input) => input.addEventListener("change", async () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (!item) return; input.disabled = true; try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: input.checked, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); renderTodos(); } }));
+  $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", async () => { const item = todos.find((todo) => String(todo.id) === button.dataset.deleteTodo); if (!item || !window.confirm(`确定删除清单“${item.text}”吗？`)) return; try { await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "DELETE", body: JSON.stringify({ version: item.version }) }); todos = todos.filter((todo) => String(todo.id) !== String(item.id)); renderTodos(); } catch (error) { alert(error.message); } }));
   renderCalendar();
   renderIcons();
 }
@@ -620,18 +626,17 @@ function renderCalendar() {
     const dayTodos = todos.filter((todo) => todo.dueDate === isoDate);
     const dayEvents = calendarEvents.filter((event) => event.date === isoDate);
     const eventMarkup = dayEvents.map((event) => `<span class="calendar-task calendar-event ${event.kind}-event" title="${escapeAttribute(event.text)}">${escapeHtml(event.text)}</span>`);
-    const todoMarkup = dayTodos.map((todo) => `<button class="calendar-task ${todo.done ? "done" : ""}" data-calendar-todo-id="${todo.id}" title="${escapeAttribute(todo.text)}">${escapeHtml(todo.text)}</button>`);
+    const todoMarkup = dayTodos.map((todo) => `<button class="calendar-task ${todo.done ? "done" : ""}" data-calendar-todo-id="${todo.id}" title="${escapeAttribute(todo.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(todo.text)}</button>`);
     const dayItems = [...eventMarkup, ...todoMarkup];
     const taskMarkup = dayItems.slice(0, 2).join("");
     const moreMarkup = dayItems.length > 2 ? `<span class="calendar-more">+${dayItems.length - 2}</span>` : "";
     const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
     return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span><div class="calendar-tasks">${taskMarkup}${moreMarkup}</div></div>`;
   }).join("");
-  $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", () => {
+  $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", async () => {
     const item = todos.find((todo) => String(todo.id) === button.dataset.calendarTodoId);
-    if (item) item.done = !item.done;
-    setStored("keyi-todos", todos);
-    renderTodos();
+    if (!item) return;
+    try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: !item.done, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); }
   }));
   renderIcons();
 }
@@ -650,11 +655,11 @@ function resetCalendarToCurrentMonth() {
   renderCalendar();
 }
 
-function openReader(id, headingTarget = "") {
-  const post = getPost(id);
-  if (!post) return;
+async function openReader(id, headingTarget = "") {
+  let post = getPost(id);
+  if (!post?.body) { try { post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post; postDetails.set(id, post); } catch { return; } }
   $("#article-title").textContent = post.title;
-  $("#article-meta").textContent = `${post.date} · ${readingTimeLabel(post)}`;
+  $("#article-meta").textContent = `${post.publishedOn} · ${readingTimeLabel(post)}`;
   renderMarkdown($("#article-content"), post.body, post.media || {});
   if (headingTarget) {
     const targetId = slugifyHeading(headingTarget);
@@ -665,15 +670,16 @@ function openReader(id, headingTarget = "") {
 function renderManagerPosts() {
   const list = $("#manager-post-list");
   if (!list) return;
-  const allPosts = getAllPosts();
-  list.innerHTML = allPosts.length ? allPosts.map((post) => `<article class="manager-post-item"><div><strong>${escapeHtml(post.title)}</strong><span>${escapeHtml(post.date)} · ${escapeHtml(post.excerpt || "无简介")}</span></div><div class="manager-post-actions"><button class="text-button" type="button" data-edit-post="${escapeAttribute(post.id)}"><i data-lucide="pencil"></i>编辑</button><button class="delete-button" type="button" data-delete-post="${escapeAttribute(post.id)}" aria-label="删除 ${escapeAttribute(post.title)}"><i data-lucide="trash-2"></i></button></div></article>`).join("") : '<p class="empty-state">还没有已保存的文章。</p>';
+  const allPosts = adminPosts.length ? adminPosts : getAllPosts();
+  list.innerHTML = allPosts.length ? allPosts.map((post) => `<article class="manager-post-item"><div><strong>${escapeHtml(post.title)}</strong><span>${escapeHtml(post.publishedOn)} · ${escapeHtml(post.excerpt || "无简介")}</span></div><div class="manager-post-actions"><button class="text-button" type="button" data-edit-post="${escapeAttribute(post.id)}"><i data-lucide="pencil"></i>编辑</button><button class="delete-button" type="button" data-delete-post="${escapeAttribute(post.id)}" aria-label="删除 ${escapeAttribute(post.title)}"><i data-lucide="trash-2"></i></button></div></article>`).join("") : '<p class="empty-state">还没有已保存的文章。</p>';
   list.querySelectorAll("[data-edit-post]").forEach((button) => button.addEventListener("click", () => startEditingPost(button.dataset.editPost)));
   list.querySelectorAll("[data-delete-post]").forEach((button) => button.addEventListener("click", () => deletePost(button.dataset.deletePost)));
   renderIcons();
 }
 
-function startEditingPost(id) {
-  const post = getPost(id);
+async function startEditingPost(id) {
+  let post = getPost(id);
+  if (!post?.body) { try { post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post; postDetails.set(id, post); } catch (error) { alert(error.message); return; } }
   if (!post) return;
   editingPostId = post.id;
   $("#post-title-input").value = post.title;
@@ -686,24 +692,17 @@ function startEditingPost(id) {
   $("#post-title-input").focus();
 }
 
-function deletePost(id) {
+async function deletePost(id) {
   const post = getPost(id);
   if (!post || !window.confirm(`确定删除文章“${post.title}”吗？`)) return;
-  deletedPostIds.add(id);
-  posts = posts.filter((item) => item.id !== id);
-  const overrideData = { ...postOverrides };
-  delete overrideData[id];
-  postOverrides = overrideData;
-  setStored("keyi-posts", posts);
-  setStored("keyi-post-overrides", postOverrides);
-  setStored("keyi-deleted-posts", [...deletedPostIds]);
+  try { await apiFetch(`/api/posts/${encodeURIComponent(id)}`, { method: "DELETE", body: JSON.stringify({ version: post.version }) }); posts = posts.filter((item) => item.id !== id); adminPosts = adminPosts.filter((item) => item.id !== id); postDetails.delete(id); } catch (error) { alert(error.message); return; }
   if (editingPostId === id) $("#clear-editor").click();
   renderPosts();
   renderArchive();
   renderManagerPosts();
 }
 
-function openManager() { if (!authState.authenticated) return openLogin(); $("#manager-modal").hidden = false; renderManagerPosts(); $("#post-title-input").focus(); }
+async function openManager() { if (!authState.authenticated) return openLogin(); $("#manager-modal").hidden = false; await loadAdminPosts(); renderManagerPosts(); $("#post-title-input").focus(); }
 function closeModals() { $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
 
 function renderRoute() {
@@ -724,30 +723,21 @@ function renderRoute() {
 
 function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value, editorMedia); }
 
-function savePost() {
+async function savePost() {
   const title = $("#post-title-input").value.trim() || "未命名文章";
   const body = $("#markdown-input").value.trim() || "暂时还没有正文。";
   const excerpt = $("#post-excerpt-input").value.trim() || body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68);
   const isEditing = Boolean(editingPostId);
   const previousPost = isEditing ? getPost(editingPostId) : null;
-  const newPost = { id: previousPost?.id || `note-${Date.now()}`, title, date: previousPost?.date || new Date().toISOString().slice(0, 10).replaceAll("-", "."), excerpt, body, media: editorMedia };
-  if (isEditing && previousPost) {
-    if (defaultPostIds.has(newPost.id) || newPost.id === featuredPost.id) {
-      postOverrides[newPost.id] = { title, excerpt, body, media: editorMedia };
-    } else {
-      posts = posts.map((post) => post.id === newPost.id ? newPost : post);
-    }
-    deletedPostIds.delete(newPost.id);
-  } else {
-    posts = [newPost, ...posts];
-  }
-  const saved = setStored("keyi-posts", posts);
-  setStored("keyi-post-overrides", postOverrides);
-  setStored("keyi-deleted-posts", [...deletedPostIds]);
+  const payload = { title, publishedOn: previousPost?.publishedOn || new Date().toISOString().slice(0, 10), excerpt, body, media: editorMedia, status: previousPost?.status || "published", featured: previousPost?.featured || false, sortOrder: previousPost?.sortOrder || 0, ...(previousPost ? { version: previousPost.version } : {}) };
+  let savedPost;
+  try { savedPost = (await apiFetch(isEditing ? `/api/posts/${encodeURIComponent(previousPost.id)}` : "/api/posts", { method: isEditing ? "PUT" : "POST", body: JSON.stringify(payload) })).post; } catch (error) { $("#editor-status").textContent = error.message; return; }
+  postDetails.set(savedPost.id, savedPost);
+  if (isEditing) { posts = posts.map((post) => post.id === savedPost.id ? { ...post, ...savedPost } : post); adminPosts = adminPosts.map((post) => post.id === savedPost.id ? savedPost : post); } else { posts = [savedPost, ...posts]; adminPosts = [savedPost, ...adminPosts]; }
   renderPosts();
   renderArchive();
   renderManagerPosts();
-  $("#editor-status").textContent = saved ? `已保存到当前浏览器 · ${readingTimeLabel(newPost)}` : "浏览器未允许本地保存，请下载备份";
+  $("#editor-status").textContent = `已保存到数据库 · ${readingTimeLabel(savedPost)}`;
   $("#post-title-input").value = "";
   $("#post-excerpt-input").value = "";
   $("#markdown-input").value = "";
@@ -766,6 +756,24 @@ function downloadPostBackup() {
   link.click();
   URL.revokeObjectURL(link.href);
   $("#editor-status").textContent = "已下载 Markdown 备份";
+}
+
+function buildLegacySnapshot() {
+  const hasLegacyPosts = localStorage.getItem("keyi-posts") !== null || localStorage.getItem("keyi-post-overrides") !== null || localStorage.getItem("keyi-deleted-posts") !== null;
+  const hasLegacyTodos = localStorage.getItem("keyi-todos") !== null;
+  if (!hasLegacyPosts && !hasLegacyTodos) throw new Error("当前浏览器没有发现旧版内容缓存");
+  const legacyOverrides = getStored("keyi-post-overrides", {});
+  const legacyDeleted = new Set(getStored("keyi-deleted-posts", []));
+  const storedPosts = getStored("keyi-posts", defaultPosts);
+  const builtInIds = new Set(defaultPosts.map((post) => post.id));
+  const legacyPosts = [featuredPost, ...storedPosts.filter((post) => !builtInIds.has(post.id)), ...defaultPosts].map((post, index) => ({ ...post, ...legacyOverrides[post.id], id: String(post.id), publishedOn: String(post.publishedOn || post.date || "").replaceAll(".", "-"), featured: post.id === featuredPost.id, sortOrder: index })).filter((post) => !legacyDeleted.has(post.id));
+  const legacyTodos = getStored("keyi-todos", defaultTodos).map((todo, index) => ({ id: String(todo.id), text: todo.text, dueDate: todo.dueDate || dateWithOffset(todo.due === "TODAY" ? 0 : todo.due === "THIS WEEK" ? 4 + index : 12 + index), done: Boolean(todo.done), sortOrder: index }));
+  return { schemaVersion: 1, exportedAt: new Date().toISOString(), posts: legacyPosts, todos: legacyTodos };
+}
+
+async function importLegacyContent() {
+  if (!window.confirm("将把旧版浏览器缓存（若存在）或项目内置内容导入空数据库。数据库已有内容时不会覆盖，是否继续？")) return;
+  try { const snapshot = buildLegacySnapshot(); const result = await apiFetch("/api/admin/content-import", { method: "POST", body: JSON.stringify({ snapshot }) }); if (!result.imported && result.alreadyImported) { $("#editor-status").textContent = "这份内容已经导入过"; return; } $("#editor-status").textContent = `已恢复 ${result.posts} 篇文章和 ${result.todos} 条 To-do；日程已重新关联`; await loadContent(); await loadAdminPosts(); } catch (error) { $("#editor-status").textContent = error.message; }
 }
 
 function initWeather() {
@@ -1205,11 +1213,12 @@ $("#open-manager").addEventListener("click", openManager);
 $("#close-manager").addEventListener("click", closeModals);
 $("#close-login").addEventListener("click", closeModals);
 $$('.modal-backdrop').forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); }));
-$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { authState.authenticated = false; authState.csrfToken = ""; authState.admin = null; closeModals(); } });
-$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); Object.assign(authState, data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; openManager(); } catch (error) { status.textContent = error.message; } });
+$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { authState.authenticated = false; authState.csrfToken = ""; authState.admin = null; closeModals(); renderTodos(); } });
+$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); Object.assign(authState, data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; renderTodos(); openManager(); } catch (error) { status.textContent = error.message; } });
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
+$("#import-legacy-content").addEventListener("click", importLegacyContent);
 $("#clear-editor").addEventListener("click", () => { $("#post-title-input").value = ""; $("#post-excerpt-input").value = ""; $("#markdown-input").value = ""; editorMedia = {}; editingPostId = null; $("#editor-status").textContent = "本地预览模式"; updatePreview(); });
 $("#markdown-upload").addEventListener("change", async (event) => {
   const files = [...event.target.files];
@@ -1239,7 +1248,7 @@ $("#image-upload").addEventListener("change", async (event) => {
   updatePreview();
   event.target.value = "";
 });
-$("#save-todo").addEventListener("click", () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; todos.push({ id: Date.now(), text, dueDate: dateInput.value || toLocalISO(new Date()), done: false }); setStored("keyi-todos", todos); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); });
+$("#save-todo").addEventListener("click", async () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; const button = $("#save-todo"); button.disabled = true; try { const data = await apiFetch("/api/todos", { method: "POST", body: JSON.stringify({ text, dueDate: dateInput.value || toLocalISO(new Date()), done: false, sortOrder: todos.length }) }); todos.push(data.todo); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); } catch (error) { alert(error.message); } finally { button.disabled = false; } });
 $("#add-todo").addEventListener("click", () => { openManager(); $("[data-manager-tab='todo']").click(); });
 $("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
 $("#calendar-next").addEventListener("click", () => moveCalendar(1));
@@ -1248,7 +1257,7 @@ $$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".m
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());
-refreshAuth(); renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
+refreshAuth().finally(() => loadContent()); loadSteamGames(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
 setInterval(() => {
   const now = new Date();
   $("#footer-clock").textContent = now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
