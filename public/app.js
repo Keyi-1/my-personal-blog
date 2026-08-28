@@ -244,6 +244,25 @@ let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
 setStored("keyi-todos", todos);
 let editorMedia = {};
 let editingPostId = null;
+const authState = { authenticated: false, csrfToken: "", admin: null };
+
+async function apiFetch(path, options = {}) {
+  const headers = { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
+  if (authState.csrfToken) headers["X-CSRF-Token"] = authState.csrfToken;
+  const response = await fetch(path, { credentials: "same-origin", ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401) { authState.authenticated = false; authState.csrfToken = ""; closeModals(); }
+    throw new Error(data.error?.message || "请求失败");
+  }
+  return data;
+}
+
+async function refreshAuth() {
+  try { Object.assign(authState, await apiFetch("/api/auth/session")); if (authState.admin) $("#manager-identity").textContent = `已登录：${authState.admin.username}`; } catch { authState.authenticated = false; }
+}
+
+function openLogin() { $("#login-modal").hidden = false; $("#login-status").textContent = ""; $("#login-password").focus(); }
 
 function mergePostOverride(post) {
   return postOverrides[post.id] ? { ...post, ...postOverrides[post.id] } : post;
@@ -684,8 +703,8 @@ function deletePost(id) {
   renderManagerPosts();
 }
 
-function openManager() { $("#manager-modal").hidden = false; renderManagerPosts(); $("#post-title-input").focus(); }
-function closeModals() { $("#manager-modal").hidden = true; }
+function openManager() { if (!authState.authenticated) return openLogin(); $("#manager-modal").hidden = false; renderManagerPosts(); $("#post-title-input").focus(); }
+function closeModals() { $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
 
 function renderRoute() {
   const route = decodeURIComponent(window.location.hash.slice(1));
@@ -1184,7 +1203,10 @@ function initFallbackWindowRain() {
 
 $("#open-manager").addEventListener("click", openManager);
 $("#close-manager").addEventListener("click", closeModals);
-$(".modal-backdrop").addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); });
+$("#close-login").addEventListener("click", closeModals);
+$$('.modal-backdrop').forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); }));
+$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { authState.authenticated = false; authState.csrfToken = ""; authState.admin = null; closeModals(); } });
+$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); Object.assign(authState, data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; openManager(); } catch (error) { status.textContent = error.message; } });
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
@@ -1226,7 +1248,7 @@ $$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".m
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());
-renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
+refreshAuth(); renderPosts(); renderArchive(); renderRoute(); loadSteamGames(); renderTodos(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
 setInterval(() => {
   const now = new Date();
   $("#footer-clock").textContent = now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });

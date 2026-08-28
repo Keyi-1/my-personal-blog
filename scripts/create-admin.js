@@ -1,0 +1,25 @@
+import readline from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
+import argon2 from "argon2";
+import { db } from "../server/db.js";
+
+const usernameFlag = process.argv.indexOf("--username");
+const cliUsername = usernameFlag >= 0 ? process.argv[usernameFlag + 1] : "";
+const rl = readline.createInterface({ input, output });
+const username = (cliUsername || await rl.question("管理员用户名（默认 keyi）：") || "keyi").trim().toLowerCase();
+const password = await rl.question("管理员密码（输入 Keyi8051）：", { hideEchoBack: true });
+rl.close();
+if (!/^[a-z0-9_-]{3,32}$/.test(username)) throw new Error("用户名只能包含小写字母、数字、下划线或短横线（3-32 位）");
+if (password.length < 8) throw new Error("密码至少需要 8 位");
+const hash = await argon2.hash(password, { type: argon2.argon2id });
+const timestamp = new Date().toISOString();
+const existing = db.prepare("SELECT id FROM admins WHERE username = ?").get(username);
+if (existing) {
+  db.prepare("UPDATE admins SET password_hash = ?, updated_at = ? WHERE id = ?").run(hash, timestamp, existing.id);
+  db.prepare("DELETE FROM sessions WHERE admin_id = ?").run(existing.id);
+  console.log(`管理员 ${username} 已重置，旧会话已全部退出。`);
+} else {
+  db.prepare("INSERT INTO admins (username, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?)").run(username, hash, timestamp, timestamp);
+  console.log(`管理员 ${username} 创建成功。`);
+}
+db.close();
