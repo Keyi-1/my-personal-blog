@@ -38,8 +38,8 @@
       <nav class="main-nav" aria-label="主导航">
         <a class="nav-link active" href="#home" data-view="home">首页</a>
         <a class="nav-link" href="#articles" data-view="articles">文章</a>
-        <a class="nav-link" href="#games" data-view="games">游戏</a>
         <a class="nav-link" href="#todo" data-view="todo">清单</a>
+        <a class="nav-link" href="#games" data-view="games">游戏</a>
       </nav>
       <div class="header-actions">
         <button class="icon-button" id="theme-toggle" aria-label="切换明暗模式" title="切换明暗模式"><i data-lucide="sun-moon"></i></button>
@@ -92,13 +92,14 @@
         </div>
       </section>
 
-      <section class="dashboard-grid section-anchor" id="games">
-        <div class="module-block games-block">
-          <div class="section-heading compact"><div><span class="section-kicker">02 / PLAY LOG</span><h2>最近在玩</h2></div><a class="section-link" href="https://steamcommunity.com/profiles/76561199761105916/" target="_blank" rel="noreferrer">Steam <i data-lucide="external-link"></i></a></div>
+      <div class="activity-grid">
+      <section class="dashboard-grid section-anchor">
+        <div class="module-block games-block" id="games">
+          <div class="section-heading compact"><div><span class="section-kicker">03 / PLAY LOG</span><h2>最近在玩</h2></div><a class="section-link" href="https://steamcommunity.com/profiles/76561199761105916/" target="_blank" rel="noreferrer">Steam <i data-lucide="external-link"></i></a></div>
           <div id="games-list" class="games-list"></div>
         </div>
         <div class="module-block todo-block" id="todo">
-          <div class="section-heading compact"><div><span class="section-kicker">03 / OPEN LOOP</span><h2>公开清单</h2></div><button class="icon-button small" id="add-todo" aria-label="添加清单项目" title="添加清单项目"><i data-lucide="plus"></i></button></div>
+          <div class="section-heading compact"><div><span class="section-kicker">04 / OPEN LOOP</span><h2>公开清单</h2></div><button class="icon-button small" id="add-todo" aria-label="添加清单项目" title="添加清单项目"><i data-lucide="plus"></i></button></div>
           <div class="todo-progress"><div><span>本周完成度</span><strong id="todo-progress-value">0%</strong></div><div class="progress-track"><span id="todo-progress-bar"></span></div></div>
           <div id="todo-list" class="todo-list"></div>
         </div>
@@ -106,7 +107,7 @@
 
       <section class="calendar-section section-anchor" id="calendar" aria-labelledby="calendar-title">
         <div class="section-heading calendar-heading">
-          <div><span class="section-kicker">04 / CALENDAR</span><h2 id="calendar-title">本月日程</h2></div>
+          <div><span class="section-kicker">02 / CALENDAR</span><h2 id="calendar-title">本月日程</h2></div>
           <div class="calendar-controls" aria-label="切换月份">
             <button class="icon-button small" id="calendar-prev" aria-label="上个月" title="上个月"><i data-lucide="chevron-left"></i></button>
             <strong id="calendar-month" aria-live="polite"></strong>
@@ -117,6 +118,12 @@
         <div class="calendar-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="calendar-grid" id="calendar-grid"></div>
       </section>
+
+      <section class="reserved-block module-block" aria-label="预留模块">
+        <div class="section-heading compact"><div><span class="section-kicker">SOON / AUDIO</span><h2>最近在听</h2></div></div>
+        <div class="reserved-copy">音乐模块预留中<span>COMING SOON</span></div>
+      </section>
+      </div>
 
       <section class="about-section section-anchor" id="about" aria-labelledby="about-title">
         <div class="about-heading">

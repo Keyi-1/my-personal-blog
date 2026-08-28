@@ -625,13 +625,11 @@ function renderCalendar() {
     const isoDate = toLocalISO(date);
     const dayTodos = todos.filter((todo) => todo.dueDate === isoDate);
     const dayEvents = calendarEvents.filter((event) => event.date === isoDate);
-    const eventMarkup = dayEvents.map((event) => `<span class="calendar-task calendar-event ${event.kind}-event" title="${escapeAttribute(event.text)}">${escapeHtml(event.text)}</span>`);
-    const todoMarkup = dayTodos.map((todo) => `<button class="calendar-task ${todo.done ? "done" : ""}" data-calendar-todo-id="${todo.id}" title="${escapeAttribute(todo.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(todo.text)}</button>`);
-    const dayItems = [...eventMarkup, ...todoMarkup];
-    const taskMarkup = dayItems.slice(0, 2).join("");
-    const moreMarkup = dayItems.length > 2 ? `<span class="calendar-more">+${dayItems.length - 2}</span>` : "";
-    const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
-    return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span><div class="calendar-tasks">${taskMarkup}${moreMarkup}</div></div>`;
+    const scheduleItems = [...dayEvents.map((event) => ({ text: event.text, kind: event.kind })), ...dayTodos.map((todo) => ({ text: todo.text, todo }))];
+    const tooltipItems = scheduleItems.map((item) => item.todo ? `<button class="calendar-tooltip-todo ${item.todo.done ? "done" : ""}" data-calendar-todo-id="${item.todo.id}" title="${escapeAttribute(item.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(item.text)}</button>` : `<span class="calendar-tooltip-event ${item.kind}-event">${escapeHtml(item.text)}</span>`).join("");
+    const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", scheduleItems.length ? "has-schedule" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
+    const dotClass = dayEvents.some((event) => event.kind === "holiday") ? "holiday-dot" : dayEvents.some((event) => event.kind === "workday") ? "workday-dot" : "";
+    return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span>${scheduleItems.length ? `<i class="calendar-dot ${dotClass}" aria-hidden="true"></i><div class="calendar-tooltip" role="tooltip">${tooltipItems}</div>` : ""}</div>`;
   }).join("");
   $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", async () => {
     const item = todos.find((todo) => String(todo.id) === button.dataset.calendarTodoId);

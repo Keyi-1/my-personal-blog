@@ -138,7 +138,14 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .post-item h3 { margin: 8px 0 8px; font-size: 18px; line-height: 1.3; }
 .post-item p { color: var(--muted); font-size: 13px; line-height: 1.65; }
 .post-item .text-button { margin-top: 14px; }
-.dashboard-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 80px; padding-top: 100px; }
+.activity-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 56px 80px; padding-top: 100px; align-items: start; }
+.dashboard-grid { display: contents; }
+.activity-grid > .calendar-section { grid-column: 1; grid-row: 1; }
+.activity-grid .todo-block { grid-column: 2; grid-row: 1; }
+.activity-grid .games-block { grid-column: 1; grid-row: 2; }
+.reserved-block { grid-column: 2; grid-row: 2; min-height: 220px; }
+.reserved-copy { min-height: 146px; display: grid; align-content: center; gap: 10px; color: var(--muted); border: 1px dashed var(--line); padding: 24px; font-size: 14px; }
+.reserved-copy span { color: var(--violet); font: 10px "DM Mono", monospace; letter-spacing: .12em; }
 .games-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .game-card { min-width: 0; }
 .game-art { aspect-ratio: 1.76; overflow: hidden; background: #302a48; }
@@ -160,7 +167,7 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .todo-row input:checked { background: var(--violet); box-shadow: inset 0 0 0 3px var(--paper); }
 .todo-row.done span { color: var(--muted); text-decoration: line-through; }
 .todo-row time { color: var(--muted); font: 10px "DM Mono", monospace; }
-.calendar-section { padding-top: 110px; }
+.calendar-section { max-width: none; margin: 0; padding-top: 0; }
 .calendar-heading { align-items: center; }
 .calendar-controls { display: flex; align-items: center; gap: 8px; }
 .calendar-controls strong { min-width: 116px; text-align: center; font: 13px "DM Mono", monospace; font-weight: 500; }
@@ -168,20 +175,23 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .calendar-weekdays { color: var(--muted); border-bottom: 1px solid var(--line); font: 10px "DM Mono", monospace; }
 .calendar-weekdays span { padding: 9px 10px; text-align: right; }
 .calendar-grid { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.calendar-day { min-width: 0; min-height: 108px; padding: 9px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 45%, transparent); }
+.calendar-day { position: relative; min-width: 0; min-height: 76px; padding: 7px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 45%, transparent); }
 .calendar-day.outside { color: color-mix(in srgb, var(--muted) 45%, transparent); background: transparent; }
-.calendar-date { width: 25px; height: 25px; display: grid; place-items: center; margin-left: auto; font: 11px "DM Mono", monospace; }
+.calendar-date { width: 28px; height: 28px; display: grid; place-items: center; margin-left: auto; font: 17px/1 "DM Mono", monospace; }
 .calendar-day.holiday-day .calendar-date { color: var(--hot); font-weight: 700; }
 .calendar-day.workday-day .calendar-date { color: var(--violet); font-weight: 700; }
 .calendar-day.today .calendar-date { color: #fff; background: var(--hot); border-radius: 50%; }
-.calendar-tasks { display: grid; gap: 4px; margin-top: 7px; }
-.calendar-task { display: block; width: 100%; min-width: 0; padding: 5px 6px; overflow: hidden; color: var(--ink); background: color-mix(in srgb, var(--violet) 12%, var(--paper)); border: 0; border-left: 2px solid var(--violet); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.calendar-task:hover { color: var(--hot); border-left-color: var(--hot); }
-.calendar-task.done { color: var(--muted); text-decoration: line-through; opacity: .65; }
-.calendar-event { cursor: default; }
-.calendar-event.holiday-event { color: var(--hot); background: color-mix(in srgb, var(--hot) 12%, var(--paper)); border-left-color: var(--hot); }
-.calendar-event.workday-event { color: var(--ink); background: color-mix(in srgb, var(--yellow) 32%, var(--paper)); border-left-color: var(--yellow); }
-.calendar-more { color: var(--muted); font: 9px "DM Mono", monospace; }
+.calendar-dot { width: 6px; height: 6px; display: block; margin: 4px 11px 0 auto; background: var(--violet); border-radius: 50%; }
+.calendar-dot.holiday-dot { background: var(--hot); }
+.calendar-dot.workday-dot { background: var(--yellow); }
+.calendar-tooltip { position: absolute; z-index: 20; top: calc(100% - 1px); right: 4px; min-width: 150px; max-width: 240px; display: grid; gap: 4px; padding: 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--violet); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); opacity: 0; pointer-events: none; transform: translateY(-4px); transition: opacity .15s ease, transform .15s ease; }
+.calendar-day:hover .calendar-tooltip, .calendar-day:focus-within .calendar-tooltip { opacity: 1; pointer-events: auto; transform: translateY(0); }
+.calendar-tooltip-event, .calendar-tooltip-todo { display: block; min-width: 0; padding: 3px 5px; overflow: hidden; color: var(--ink); background: color-mix(in srgb, var(--violet) 8%, var(--paper)); border: 0; border-left: 2px solid var(--violet); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.calendar-tooltip-todo { cursor: pointer; }
+.calendar-tooltip-todo:hover { color: var(--hot); }
+.calendar-tooltip-todo.done { color: var(--muted); text-decoration: line-through; opacity: .65; }
+.calendar-tooltip-event.holiday-event { border-left-color: var(--hot); }
+.calendar-tooltip-event.workday-event { border-left-color: var(--yellow); }
 .about-section { display: grid; grid-template-columns: minmax(210px, .68fr) minmax(0, 1.32fr); gap: 80px; margin-top: 110px; padding-top: 72px; border-top: 1px solid var(--line); }
 .about-heading h2 { margin-top: 12px; font-size: 42px; }
 .about-heading small { display: block; margin-top: 22px; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .12em; }
@@ -308,12 +318,14 @@ body.dark .todo-form input[type="date"] { color-scheme: dark; }
   .site-header { flex-wrap: wrap; }
   .main-nav { order: 3; width: 100%; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .header-actions { min-width: auto; }
-  .hero-grid, .post-layout, .dashboard-grid, .about-section { grid-template-columns: 1fr; gap: 36px; }
+  .hero-grid, .post-layout, .activity-grid, .about-section { grid-template-columns: 1fr; gap: 36px; }
+  .activity-grid { padding-top: 76px; }
+  .activity-grid .calendar-section, .activity-grid .todo-block, .activity-grid .games-block, .activity-grid .reserved-block { grid-column: 1; grid-row: auto; }
   .hero-grid { min-height: auto; padding-top: 45px; }
   .hero-stage { min-height: 380px; }
   .quick-strip { grid-template-columns: repeat(3, 1fr); }
-  .content-grid, .dashboard-grid, .calendar-section, .about-section { padding-top: 76px; }
-  .calendar-day { min-height: 88px; padding: 7px; }
+  .content-grid, .calendar-section, .about-section { padding-top: 76px; }
+  .calendar-day { min-height: 68px; padding: 6px; }
   .editor-grid { grid-template-columns: 1fr; }
   .preview-pane { min-height: 240px; }
   .archive-page, .article-page { padding-top: 52px; }
@@ -334,13 +346,9 @@ body.dark .todo-form input[type="date"] { color-scheme: dark; }
   .calendar-controls { width: 100%; justify-content: space-between; }
   .calendar-weekdays span { padding: 7px 3px; text-align: center; }
   .calendar-day { min-height: 62px; padding: 5px; }
-  .calendar-date { width: 21px; height: 21px; font-size: 10px; }
-  .calendar-tasks { display: flex; flex-wrap: wrap; gap: 4px; }
-  .calendar-task { width: 7px; height: 7px; padding: 0; background: var(--violet); border: 0; border-radius: 50%; font-size: 0; }
-  .calendar-task.done { background: var(--muted); }
-  .calendar-event.holiday-event { background: var(--hot); }
-  .calendar-event.workday-event { background: var(--yellow); }
-  .calendar-more { font-size: 8px; }
+  .calendar-date { width: 25px; height: 25px; font-size: 15px; }
+  .calendar-dot { margin-right: 9px; }
+  .calendar-tooltip { right: auto; left: 0; min-width: 140px; max-width: 190px; }
   .todo-form { flex-wrap: wrap; }
   .todo-form input[type="date"] { flex: 1 1 145px; }
   .about-copy .about-lead { font-size: 23px; }
