@@ -41,6 +41,11 @@ body.reading-view .window-glass-glint { display: none; }
 .window-scene.webgl-rain .window-track { opacity: 0; }
 .window-scene.webgl-rain .window-droplets { opacity: 1; }
 .window-scene.webgl-rain .window-drop-overlay { opacity: .68; }
+.window-scene.official-rain .window-track { display: none; }
+.window-scene.official-rain .window-droplets { width: 100vw; animation: none; opacity: 1; }
+.window-scene.official-rain .window-drop-canvas,
+.window-scene.official-rain .window-drop-overlay,
+.window-scene.official-rain .window-fog { display: none; }
 .window-glass-glint { position: absolute; z-index: 4; inset: 0; pointer-events: none; opacity: .28; background: linear-gradient(108deg, transparent 0 28%, rgba(255,255,255,.5) 38%, transparent 49%), linear-gradient(285deg, transparent 0 64%, rgba(255,255,255,.32) 73%, transparent 84%); mix-blend-mode: screen; }
 @keyframes window-pan { from { transform: translateX(-100vw); } to { transform: translateX(0); } }
 body.reading-view .window-track, body.reading-view .window-droplets { width: 100vw; animation: none; transform: none; }

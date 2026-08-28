@@ -862,15 +862,91 @@ function initFixedWindowDrops() {
   frame = requestAnimationFrame(draw);
 }
 
+async function initOfficialWindowRain(scene, canvas, reducedMotion) {
+  const resize = () => {
+    const rect = scene.getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.25);
+    const width = Math.max(1, Math.round(rect.width * pixelRatio));
+    const height = Math.max(1, Math.round(rect.height * pixelRatio));
+    canvas.width = width;
+    canvas.height = height;
+    return { width, height };
+  };
+  const size = resize();
+  const raindropFx = new window.RaindropFX({
+    canvas,
+    background: "assets/copy3.png",
+    width: size.width,
+    height: size.height,
+    spawnInterval: reducedMotion ? [0.18, 0.3] : [0.08, 0.16],
+    spawnSize: [42, 110],
+    spawnLimit: reducedMotion ? 360 : 850,
+    slipRate: reducedMotion ? 0.08 : 0.22,
+    motionInterval: [0.12, 0.4],
+    xShifting: [0, 0.08],
+    colliderSize: 1,
+    trailDropDensity: 0.2,
+    trailDropSize: [0.3, 0.5],
+    trailDistance: [20, 34],
+    trailSpread: 0.58,
+    initialSpread: 0.52,
+    shrinkRate: 0.01,
+    velocitySpread: 0.3,
+    evaporate: 10,
+    gravity: reducedMotion ? 800 : 1800,
+    backgroundBlurSteps: 3,
+    backgroundWrapMode: "clamp",
+    mist: true,
+    mistColor: [0.78, 0.84, 0.86, 0.13],
+    mistTime: 30,
+    mistBlurStep: 3,
+    dropletsPerSeconds: reducedMotion ? 130 : 320,
+    dropletSize: [10, 28],
+    smoothRaindrop: [0.96, 0.99],
+    refractBase: 0.4,
+    refractScale: 0.58,
+    raindropCompose: "smoother",
+    raindropLightPos: [-1, 1, 2, 0],
+    raindropDiffuseLight: [0.16, 0.18, 0.2],
+    raindropShadowOffset: 0.55,
+    raindropEraserSize: [0.93, 1],
+    raindropSpecularLight: [0, 0, 0],
+    raindropSpecularShininess: 256,
+    raindropLightBump: 0.8
+  });
+  await raindropFx.start();
+  scene.classList.add("official-rain");
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      const nextSize = resize();
+      raindropFx.resize(nextSize.width, nextSize.height);
+      raindropFx.simulator.resize();
+    }, 180);
+  }, { passive: true });
+}
+
 async function initWindowRain() {
   const scene = $("#window-scene");
   const canvas = $("#window-rain-canvas");
   const dropCanvas = $("#window-drop-canvas");
   if (!scene || !canvas || !dropCanvas) return;
-  initFixedWindowDrops();
 
   const supportsWebGL2 = Boolean(document.createElement("canvas").getContext("webgl2"));
   if (!supportsWebGL2 || typeof window.RaindropFX !== "function") {
+    initFixedWindowDrops();
+    initFallbackWindowRain();
+    return;
+  }
+
+  try {
+    await initOfficialWindowRain(scene, canvas, window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    return;
+  } catch (error) {
+    console.warn("RaindropFX unavailable; using the canvas fallback.", error);
+    scene.classList.remove("official-rain");
+    initFixedWindowDrops();
     initFallbackWindowRain();
     return;
   }
