@@ -23,6 +23,9 @@ const migrations = [
     CREATE TABLE todos (id TEXT PRIMARY KEY, text TEXT NOT NULL, due_date TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)), sort_order INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
     CREATE INDEX idx_todos_public_order ON todos(deleted_at, sort_order, due_date);
     CREATE TABLE content_imports (id INTEGER PRIMARY KEY, source_sha256 TEXT NOT NULL UNIQUE, schema_version INTEGER NOT NULL, post_count INTEGER NOT NULL, todo_count INTEGER NOT NULL, imported_by INTEGER REFERENCES admins(id), imported_at TEXT NOT NULL);
+  `],
+  [3, `
+    CREATE TABLE external_cache (cache_key TEXT PRIMARY KEY, payload_json TEXT NOT NULL, fetched_at TEXT NOT NULL, expires_at TEXT NOT NULL, stale_until TEXT NOT NULL);
   `]
 ];
 for (const [version, sql] of migrations) {

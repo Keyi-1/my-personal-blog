@@ -568,7 +568,28 @@ function renderArchive() {
 }
 
 function renderGames(games = defaultGames) {
-  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="lazy" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="lazy" data-appid="${escapeAttribute(game.appid || "")}" onerror="retrySteamCover(this)" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+}
+
+async function retrySteamCover(image) {
+  if (image.dataset.fallbackTried || !image.dataset.appid) return image.remove();
+  image.dataset.fallbackTried = "1";
+  try {
+    const response = await fetch(`/api/steam/image/${encodeURIComponent(image.dataset.appid)}`, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("cover unavailable");
+    const payload = await response.json();
+    if (typeof payload.image !== "string") throw new Error("cover unavailable");
+    image.src = payload.image;
+  } catch { image.remove(); }
+}
+
+function renderGamesEmpty(message = "最近没有可公开的游戏记录") {
+  $("#games-list").innerHTML = `<p class="games-status">${escapeHtml(message)}</p>`;
+}
+
+function renderGamesDemo() {
+  $("#games-status").textContent = "演示内容 · Steam 数据暂时无法加载";
+  renderGames(defaultGames);
 }
 
 async function loadSteamGames() {
@@ -576,16 +597,19 @@ async function loadSteamGames() {
     const response = await fetch("/api/steam/recent", { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("Steam endpoint unavailable");
     const payload = await response.json();
-    const source = payload.games || payload.response?.games || [];
-    const games = source.slice(0, 3).map((game) => ({
+    const games = (Array.isArray(payload.games) ? payload.games : []).map((game) => ({
+      appid: game.appid,
       title: game.name,
-      detail: game.detail || `${Math.round((game.playtime_2weeks || 0) / 60 * 10) / 10} 小时 / 近两周`,
-      rating: game.rating || null,
-      image: game.image || `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.appid}/header.jpg`
+      detail: game.detail || "最近玩过",
+      rating: null,
+      image: game.image
     }));
-    if (games.length) renderGames(games);
-  } catch {
-    renderGames(defaultGames);
+    if (!games.length) return renderGamesEmpty();
+    $("#games-status").textContent = payload.stale ? "缓存数据 · Steam 暂时不可用" : "";
+    renderGames(games);
+  } catch (error) {
+    console.warn("Steam games unavailable", error?.message || error);
+    renderGamesDemo();
   }
 }
 

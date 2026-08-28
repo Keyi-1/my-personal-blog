@@ -147,6 +147,7 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .reserved-copy { min-height: 146px; display: grid; align-content: center; gap: 10px; color: var(--muted); border: 1px dashed var(--line); padding: 24px; font-size: 14px; }
 .reserved-copy span { color: var(--violet); font: 10px "DM Mono", monospace; letter-spacing: .12em; }
 .games-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.games-status { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
 .game-card { min-width: 0; }
 .game-art { aspect-ratio: 1.76; overflow: hidden; background: #302a48; }
 .game-art img { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .35s ease; }

@@ -44,7 +44,7 @@ npm run export-content -- data/content-backup.json
 
 1. 已完成服务端和管理员认证骨架（详细方案见下文）。
 2. 将文章与 To-do 从 `localStorage` 迁移到数据库（详细方案见下文）。
-3. 在服务端实现 `/api/steam/recent`，使用 `76561199761105916` 调用 Steam 的 `GetRecentlyPlayedGames`。
+3. 在服务端实现 `/api/steam/recent`，使用 `76561199761105916` 调用 Steam 的 `GetRecentlyPlayedGames`（详细方案见下文）。
 4. 增加图片对象存储和 Markdown 图片 URL 替换。
 5. 部署后绑定域名。
 
@@ -734,3 +734,362 @@ npm run import-local -- path/to/keyi-content-export.json --apply
 - 软删除、并发版本校验、错误处理和权限校验均已通过测试。
 - 数据库、媒体兼容数据和迁移 JSON 都有可用备份，恢复流程已实际验证。
 - 至少完成一次跨浏览器验证和一次服务重启验证，内容没有丢失或回退。
+
+## 在服务端实现 `/api/steam/recent` 方案
+
+### 1. 当前状态与目标
+
+项目已经为 Steam 接入预留了大部分边界：
+
+- `server/config.js` 已读取 `STEAM_API_KEY` 和 `STEAM_ID`，并默认使用 `76561199761105916`。
+- `.env.example` 已声明这两个变量。
+- `public/app.js` 已请求同源的 `GET /api/steam/recent`。
+- 前端目前兼容 `{ "games": [...] }` 和 Steam 原始的 `{ "response": { "games": [...] } }`。
+- 接口失败时会显示 `defaultGames` 演示内容。
+
+当前缺少实际路由，所以请求会落入 `/api/*` 的 404 处理并触发前端演示回退。本阶段的目标是增加一个只在服务端访问 Steam 的公开只读接口：访客无需登录即可查看最近游戏，但浏览器永远接触不到 Steam Web API Key。
+
+数据流如下：
+
+```text
+访客浏览器
+    │ GET /api/steam/recent（无 Steam 参数、无需登录）
+    ▼
+Express 路由
+    │ 读取/更新缓存
+    ▼
+Steam 服务层
+    │ HTTPS + 服务端环境变量中的 Key 和固定 SteamID
+    ▼
+Steam IPlayerService/GetRecentlyPlayedGames
+```
+
+本站接口不是通用 Steam 代理。它只查询配置中的一个账号，不接受访客提供 `steamid`、`key`、上游 URL 或任意 `count`。
+
+### 2. 官方接口与前置条件
+
+普通 Steam Web API Key 使用公共主机：
+
+```text
+GET https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/
+```
+
+参数：
+
+| 参数 | 来源 | 本项目值 | 说明 |
+| --- | --- | --- | --- |
+| `key` | `STEAM_API_KEY` | 不写入仓库 | Steam Web API Key |
+| `steamid` | `STEAM_ID` | `76561199761105916` | 目标用户的 64 位 Steam ID |
+| `count` | 服务端常量或受校验配置 | `3` | 只取页面需要的三款游戏 |
+| `format` | 服务端常量 | `json` | 明确要求 JSON 响应 |
+
+请求示意仅用于说明，真实日志和错误信息不能输出 `key`：
+
+```text
+https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v1/?key=<secret>&steamid=76561199761105916&count=3&format=json
+```
+
+Steam 官方 Web API 总览说明，公共接口主机是 `api.steampowered.com`；`partner.steam-api.com` 需要发行商 Partner Key，普通个人 Web API Key 不应发往该主机。`IPlayerService` 属于 Service Interface，参数可以使用普通 GET 参数，也支持 `input_json`；本项目参数简单，使用 `URL` 和 `URLSearchParams` 生成普通 GET 请求即可。
+
+上线前必须完成：
+
+1. 在 Steam 官方 Web API Key 页面申请 Key，并遵守对应使用条款。
+2. 将账号的相关游戏详情设置为可公开读取；如果资料或单个游戏被设为私密，Steam 可能不返回对应记录。
+3. 把 Key 只写入部署环境的 `.env` 或密钥管理服务，不写进 README、`public/`、Git、构建产物或前端请求。
+4. 若 Key 曾出现在浏览器、日志或 Git 历史中，先在 Steam 侧撤销/更换，再部署新 Key。
+
+官方参考：
+
+- [Steamworks Web API Overview](https://partner.steamgames.com/doc/webapi_overview)
+- [IPlayerService / GetRecentlyPlayedGames](https://partner.steamgames.com/doc/webapi/iplayerservice)
+- [Steam Web API Key](https://steamcommunity.com/dev/apikey)
+- [Steam Private Games](https://help.steampowered.com/en/faqs/view/1150-C06F-4D62-4966)
+
+### 3. 推荐代码结构
+
+沿用现有 `server/auth` 和 `server/content` 的模块边界，新增：
+
+```text
+server/
+├─ steam/
+│  ├─ client.js       # 构造上游请求、超时、状态与 JSON 校验
+│  ├─ service.js      # 字段映射、缓存、single-flight 和降级
+│  ├─ repository.js   # SQLite 缓存读写
+│  └─ routes.js       # GET /recent 与公开限流
+├─ config.js
+├─ db.js
+└─ index.js
+```
+
+`server/index.js` 在通用 `/api/*` 404 处理之前挂载：
+
+```js
+app.use("/api/steam", steamRoutes);
+```
+
+路由层只负责 HTTP 输入输出；Steam Key、Steam ID、缓存和字段转换都放在服务层。这样测试可以注入假的上游 `fetch`，不会在自动化测试中消耗真实 Steam 请求或依赖外网。
+
+为了测试应用路由，建议再把当前 `server/index.js` 拆成：
+
+- `server/app.js`：创建并返回 Express app，不监听端口。
+- `server/index.js`：调用 `app.listen`，注册关闭数据库与定时任务的逻辑。
+
+### 4. 配置校验
+
+在现有配置上增加并校验：
+
+```dotenv
+STEAM_API_KEY=
+STEAM_ID=76561199761105916
+STEAM_RECENT_COUNT=3
+STEAM_REQUEST_TIMEOUT_MS=4000
+STEAM_CACHE_TTL_SECONDS=900
+STEAM_STALE_TTL_SECONDS=86400
+```
+
+约束：
+
+- `STEAM_ID` 必须是十进制 64 位 ID 的字符串形式，不能先转成 JavaScript `Number`，否则大整数可能失去精度。
+- `STEAM_RECENT_COUNT` 建议限制在 `1–10`，页面默认只展示 3 个。
+- 请求超时建议限制在 `1000–10000ms`。
+- 新鲜缓存时间建议为 15 分钟，过期缓存的最长兜底时间建议为 24 小时。
+- `STEAM_API_KEY` 缺失时允许开发服务启动，但启动日志只提示“Steam 未配置”；接口返回安全的 `503`。生产部署检查应把 Key 缺失视为未完成配置。
+
+不要提供可由请求参数覆盖的 `STEAM_API_BASE_URL`。测试通过依赖注入替换 `fetch`，避免生产配置被误改成任意地址而形成 SSRF 风险。
+
+### 5. 上游请求实现
+
+`client.js` 使用 Node.js 自带的 `fetch`、`URL` 和 `AbortController`：
+
+1. 创建固定的 HTTPS URL，逐个设置 `key`、`steamid`、`count` 和 `format`。
+2. 使用 `AbortController` 在配置时间到达后取消请求。
+3. 发送 `Accept: application/json`，不自动重试写操作；本接口只有 GET，可由服务层进行一次受控重试。
+4. 检查 HTTP 状态、响应类型和响应体大小，再解析 JSON。
+5. 验证顶层 `response` 是对象；`response.games` 缺失时按空数组处理，存在时必须是数组。
+6. 只读取页面需要的字段，忽略 Steam 以后新增的未知字段。
+
+不能把完整请求 URL放入日志，因为 Key 位于查询参数中。捕获错误时只记录上游状态码、耗时、错误分类和请求 ID。
+
+上游状态处理建议：
+
+| 情况 | 内部分类 | 对本站接口的处理 |
+| --- | --- | --- |
+| `200` 且数据有效 | `success` | 规范化、写缓存并返回 |
+| `200` 但没有 `games` | `empty` | 返回真实空列表，不显示虚构的最近游戏 |
+| `401/403` | `credentials` | 记录配置错误，优先返回旧缓存；无缓存时返回 `503` |
+| `429` | `rate_limited` | 不紧密重试，优先返回旧缓存 |
+| `5xx` 或网络错误 | `upstream` | 最多一次短退避重试，之后使用旧缓存或返回 `502` |
+| 请求超时 | `timeout` | 取消请求，使用旧缓存或返回 `504` |
+| JSON 损坏/结构异常 | `invalid_response` | 不覆盖好缓存，使用旧缓存或返回 `502` |
+
+如果 Steam 返回空列表，可能表示近段时间没有可公开的记录，也可能与隐私设置有关。公开响应使用中性文案，不向访客推断账号隐私状态。
+
+### 6. 数据规范化
+
+服务端不要把 Steam 原始响应直接转发。统一转换成本站稳定结构：
+
+```json
+{
+  "games": [
+    {
+      "appid": 1145360,
+      "name": "Hades",
+      "detail": "2.3 小时 / 近两周",
+      "image": "https://cdn.cloudflare.steamstatic.com/steam/apps/1145360/header.jpg",
+      "playtime2WeeksMinutes": 138,
+      "playtimeForeverMinutes": 4200
+    }
+  ],
+  "fetchedAt": "2026-08-28T10:00:00.000Z",
+  "stale": false
+}
+```
+
+映射规则：
+
+- `appid` 必须是正整数。
+- `name` 必须是非空字符串，并限制最大长度。
+- `playtime_2weeks` 和 `playtime_forever` 以分钟读取，必须是非负有限整数；缺失时使用 `null`，不要伪造成 `0`。
+- `detail` 仅在 `playtime_2weeks` 有效时显示一位小数小时；缺失时显示“最近玩过”。
+- `image` 根据已验证的数字 `appid` 在单独函数中生成，不能使用上游返回的任意 URL。
+- `GetRecentlyPlayedGames` 不提供本站当前演示卡片中的主观评分，所以真实数据不返回 `rating`，前端继续显示 `STEAM`。
+- 最终结果再次截取配置数量，防止异常上游返回过多项目。
+
+响应中不包含 Steam API Key、原始上游响应、服务器异常详情或不被页面使用的账号数据。
+
+### 7. 缓存与请求合并
+
+公开页面的每次访问都直接调用 Steam 没有必要，也会放大上游故障。项目已有 SQLite，可增加通用外部接口缓存迁移：
+
+```sql
+CREATE TABLE external_cache (
+  cache_key    TEXT PRIMARY KEY,
+  payload_json TEXT NOT NULL,
+  fetched_at   TEXT NOT NULL,
+  expires_at   TEXT NOT NULL,
+  stale_until  TEXT NOT NULL
+);
+```
+
+本接口使用固定键 `steam:recent:76561199761105916:3`。缓存算法：
+
+1. 缓存在 `expires_at` 之前：直接返回，完全不请求 Steam。
+2. 缓存已过新鲜期：发起一次上游刷新。
+3. 同一 Node 进程内多个请求同时刷新时，共享一个 `inFlightPromise`，不能并发轰击 Steam。
+4. 刷新成功：在事务中替换缓存并返回 `stale: false`。
+5. 刷新失败但仍在 `stale_until` 内：返回旧缓存和 `stale: true`，不把短暂故障传给所有访客。
+6. 刷新失败且没有可用缓存：返回统一错误，由前端进入明确的演示降级。
+7. 无论空列表还是非空列表都应缓存；否则隐私状态或近期无游戏时会在每次访问重复请求 Steam。
+
+数据库只保存规范化后的公开响应，不保存 Key 和完整原始响应。服务重启后仍可使用旧缓存。修改 Steam ID 或数量会自然使用新的缓存键，不会误用另一个配置的结果。
+
+可为公开响应设置：
+
+```text
+Cache-Control: public, max-age=300, stale-while-revalidate=600
+```
+
+浏览器/CDN 缓存时间应短于服务端缓存，且不得对错误响应设置长期缓存。
+
+### 8. 本站 API 契约
+
+#### 成功且有数据
+
+```http
+GET /api/steam/recent
+200 OK
+Content-Type: application/json
+```
+
+返回第 6 节的规范化结构。该接口公开、只读，不要求管理员 Cookie 或 CSRF token。
+
+#### 成功但没有公开记录
+
+```json
+{
+  "games": [],
+  "fetchedAt": "2026-08-28T10:00:00.000Z",
+  "stale": false
+}
+```
+
+仍返回 `200`。这是有效业务结果，不是服务器错误。
+
+#### 使用过期缓存
+
+返回 `200`、原有 `games` 和 `stale: true`。可附加 `Warning` 或调试响应头，但不把上游错误细节放进 JSON。
+
+#### 未配置或无缓存故障
+
+沿用项目统一错误结构：
+
+```json
+{
+  "error": {
+    "code": "STEAM_UNAVAILABLE",
+    "message": "Steam 游戏数据暂时不可用"
+  }
+}
+```
+
+Key 缺失使用 `503`；上游网络/无效响应使用 `502`；纯超时可使用 `504`。对访客统一使用安全文案，具体分类只进入脱敏日志。
+
+路由不接受查询参数。如果出现 `?steamid=...`、`?key=...` 或 `?count=...`，可以忽略全部参数；更严格的做法是返回 `400 UNSUPPORTED_QUERY`，便于发现错误调用。推荐返回 `400`。
+
+### 9. 前端改造
+
+当前 `loadSteamGames()` 需要从“只判断失败”调整为区分四种 UI 状态：
+
+| 状态 | 页面行为 |
+| --- | --- |
+| 真实非空数据 | 渲染最近三款游戏 |
+| 真实空列表 | 显示“最近没有可公开的游戏记录”，不显示演示游戏 |
+| `stale: true` | 正常渲染旧数据，可低调显示更新时间 |
+| 接口失败且无缓存 | 显示明确标注的演示卡片或“暂时无法加载”与重试按钮 |
+
+具体修改：
+
+- 前端只消费本站规范化的 `{ games, fetchedAt, stale }`，完成过渡后删除对 Steam 原始 `{ response: { games } }` 的兼容。
+- 不能用 `if (games.length)` 静默跳过空结果；必须调用独立的 `renderGamesEmpty()`。
+- `defaultGames` 如果继续使用，应在区域内标注“演示内容”，不能让访客误以为是真实 Steam 动态。
+- 游戏封面加载失败时显示本地占位图或纯色卡片，不能影响其他游戏渲染。
+- 使用 `textContent` 或现有转义函数输出所有上游文字。
+- 请求失败时记录简洁的浏览器错误用于调试，但不在页面展示内部状态码或服务端细节。
+- Steam 资料链接继续指向现有 `STEAM_PROFILE`，与接口失败互不影响。
+
+### 10. 限流、安全与可观测性
+
+- `/api/steam/recent` 是公开读取接口，不要求登录；单独设置宽松 IP 限流，例如每分钟 60 次，防止恶意绕过浏览器缓存反复请求。
+- 无论访客提交什么内容，都只能查询配置中的固定 Steam ID。
+- 只允许固定 Steam HTTPS 主机，不跟随到非预期域名；如保留自动重定向，应校验最终主机。
+- Key 只存在于服务端内存和出站请求中；禁止记录出站完整 URL、请求头、环境变量或 Steam 原始错误页。
+- 错误日志包含请求 ID、结果分类、上游状态、耗时、缓存命中/年龄和是否使用 stale，不包含 Key。
+- 建议统计 `fresh_hit`、`refresh_success`、`stale_fallback`、`empty`、`credentials_error`、`timeout`，便于区分配置问题和 Steam 短时故障。
+- `/api/health` 不应在每次健康检查时调用 Steam。可只报告 `steamConfigured: true/false`；是否能从 Steam 刷新应通过管理员诊断命令或指标观察。
+- 配置错误时不要高频重复上游请求。凭据错误可设置较长的失败退避，同时继续使用已有 stale 缓存。
+
+### 11. 实施顺序
+
+#### 阶段 A：服务与测试边界
+
+- 把 Express app 创建与端口监听拆开，便于路由测试。
+- 增加 Steam 配置解析、范围校验和脱敏配置状态。
+- 建立 `steam/client.js`，用假 `fetch` 完成上游状态与 JSON 校验测试。
+
+#### 阶段 B：规范化与缓存
+
+- 实现字段映射、时间格式化和封面 URL 生成。
+- 新增 `external_cache` 版本化迁移、repository 和 single-flight。
+- 验证成功、空列表、超时、凭据错误、损坏 JSON 和 stale 回退。
+
+#### 阶段 C：路由与前端
+
+- 挂载公开 `GET /api/steam/recent`，增加独立限流和统一错误响应。
+- 修改 `loadSteamGames()`，明确处理真实、空、stale 和演示四种状态。
+- 在本地无 Key、错误 Key与真实 Key 三种环境完成测试。
+
+#### 阶段 D：部署
+
+- 在部署平台设置 `STEAM_API_KEY`，确认 Key 没有进入仓库和静态资源。
+- 确认 Steam 游戏详情公开设置符合站点展示预期。
+- 首次访问后核对缓存记录、页面游戏名称、近两周分钟数和封面。
+- 轮换一次测试 Key 或在测试环境模拟凭据失败，确认 stale/演示降级可用。
+
+### 12. 测试与验收标准
+
+自动化测试至少覆盖：
+
+- Steam ID 始终以字符串传递，出站 URL 使用 HTTPS、固定主机和固定路径。
+- 浏览器请求不能覆盖 Steam ID、Key、数量或上游地址。
+- Key 缺失时服务可启动，接口返回脱敏 `503`，前端显示明确降级状态。
+- 正常上游响应会裁剪、验证并映射成本站结构，且不返回 API Key 或原始响应。
+- `playtime_2weeks` 缺失与数值 `0` 能正确区分，不出现 `NaN 小时`。
+- 空 `games` 返回 `200` 并进入空状态，不显示伪造的最近游戏。
+- 上游 `401/403/429/5xx`、超时、网络失败、非 JSON 和畸形字段均按契约处理。
+- 新鲜缓存不请求 Steam；并发缓存未命中只产生一次上游请求。
+- 刷新失败时使用有效 stale 缓存且标记 `stale: true`；坏响应不会覆盖好缓存。
+- stale 超期且上游失败时返回错误，错误响应不会被长期缓存。
+- 服务重启后 SQLite 缓存仍可读取；配置 Steam ID 或数量改变后不会误命中旧键。
+- 公共接口无需登录，且在管理员登录与退出前后返回相同公开数据。
+- 日志、错误响应、数据库和前端资源中均搜索不到真实 Steam API Key。
+- 游戏封面失败、接口空数据和接口故障不会破坏首页其他模块。
+
+人工验收：
+
+- 使用 `76561199761105916` 返回不超过三款真实最近游戏。
+- 页面显示的游戏名称、顺序和近两周游戏时间与 Steam 可公开信息一致。
+- 普通访客无需登录即可查看。
+- 暂时断开 Steam 上游后仍能显示带更新时间的缓存；清空缓存后则显示明确的演示或不可用状态。
+- 将游戏设为私密或使用模拟空响应时，页面显示中性空状态，不猜测或公开隐私原因。
+
+### 13. 完成定义
+
+只有同时满足以下条件，路线图第 3 项才可标记完成：
+
+- `/api/steam/recent` 已由 Express 服务端实现并使用固定 Steam ID `76561199761105916`。
+- Steam API Key 只从服务端环境变量读取，在 Git、日志、数据库响应和浏览器资源中均不存在。
+- 接口返回稳定的本站数据结构，并正确区分真实数据、真实空列表、stale 缓存和完全不可用。
+- 缓存、single-flight、超时、失败退避和公开限流已生效。
+- 前端不再依赖 Steam 原始响应，也不会把演示游戏冒充为真实动态。
+- Steam 隐私设置、Key 申请/轮换、部署配置和故障排查步骤已记录并实际验证。
+- 自动化测试与人工验收全部通过，Steam 故障不会影响文章、To-do 或管理台。
