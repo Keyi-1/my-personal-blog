@@ -568,12 +568,17 @@ function renderArchive() {
 }
 
 function renderGames(games = defaultGames) {
-  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="lazy" data-appid="${escapeAttribute(game.appid || "")}" onerror="retrySteamCover(this)" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="eager" fetchpriority="high" data-fallback="${escapeAttribute(game.imageFallback || "")}" data-appid="${escapeAttribute(game.appid || "")}" onerror="retrySteamCover(this)" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
 }
 
 async function retrySteamCover(image) {
-  if (image.dataset.fallbackTried || !image.dataset.appid) return image.remove();
-  image.dataset.fallbackTried = "1";
+  if (image.dataset.fallback && !image.dataset.fallbackTried) {
+    image.dataset.fallbackTried = "1";
+    image.src = image.dataset.fallback;
+    return;
+  }
+  if (image.dataset.storeTried || !image.dataset.appid) return image.remove();
+  image.dataset.storeTried = "1";
   try {
     const response = await fetch(`/api/steam/image/${encodeURIComponent(image.dataset.appid)}`, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("cover unavailable");
