@@ -1,5 +1,38 @@
+# Dependencies
 node_modules/
+
+# Secrets and local configuration
 .env
-data/*.db
-data/*.db-*
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases and data
+/data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Backups and deployment archives
+*.zip
+*.tar.gz
+*.bak
+*backup*.json
+*export*.json
+/backups/
+
+# Logs
 logs/
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

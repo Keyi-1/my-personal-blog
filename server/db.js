@@ -26,6 +26,30 @@ const migrations = [
   `],
   [3, `
     CREATE TABLE external_cache (cache_key TEXT PRIMARY KEY, payload_json TEXT NOT NULL, fetched_at TEXT NOT NULL, expires_at TEXT NOT NULL, stale_until TEXT NOT NULL);
+  `],
+  [4, `
+    CREATE TABLE room_recommendations (
+      kind TEXT PRIMARY KEY CHECK (kind IN ('books', 'films')),
+      titles_json TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1
+    );
+    INSERT INTO room_recommendations (kind, titles_json) VALUES
+      ('books', '["也许你该找个人聊聊","苏菲的世界"]'),
+      ('films', '["葬送的芙莉莲","正相反的你和我","我可能不会爱你","星际穿越"]');
+    CREATE TABLE room_album_photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      caption TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL,
+      image BLOB NOT NULL
+    );
+  `],
+  [5, `
+    CREATE TABLE weather_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      label TEXT NOT NULL,
+      latitude REAL NOT NULL,
+      longitude REAL NOT NULL
+    );
   `]
 ];
 for (const [version, sql] of migrations) {

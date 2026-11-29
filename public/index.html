@@ -10,8 +10,33 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="kaguya.css" />
+    <link rel="stylesheet" href="home-scene.css" />
+    <link rel="stylesheet" href="concert.css" />
+    <link rel="stylesheet" href="iroha-room.css" />
   </head>
   <body>
+    <dialog class="night-intro" id="night-intro" aria-label="夜路上的七彩电线杆">
+      <div class="intro-street">
+        <img class="intro-street-art" alt="" />
+        <div class="intro-shade" aria-hidden="true"></div>
+        <button class="intro-pole" type="button" aria-label="靠近七彩电线杆" autofocus></button>
+        <div class="intro-caption">
+          <p>回家的路上</p>
+          <button class="intro-approach" type="button">靠近那道光 <span aria-hidden="true">✦</span></button>
+        </div>
+      </div>
+      <div class="intro-gate" aria-hidden="true">
+        <div class="intro-door intro-door-left"><img alt="" /></div>
+        <div class="intro-door intro-door-right"><img alt="" /></div>
+        <div class="intro-door-light"></div>
+      </div>
+      <button class="intro-skip" type="button">跳过开场</button>
+    </dialog>
+    <script src="kaguya.js"></script>
+    <div class="moon-entry" id="moon-entry" aria-hidden="true" hidden>
+      <div class="moon-entry-iris"></div>
+    </div>
     <div class="window-scene" id="window-scene" aria-hidden="true">
       <div class="window-track">
         <div class="window-slide"></div>
@@ -38,47 +63,101 @@
       <nav class="main-nav" aria-label="主导航">
         <a class="nav-link active" href="#home" data-view="home">首页</a>
         <a class="nav-link" href="#articles" data-view="articles">文章</a>
-        <a class="nav-link" href="#todo" data-view="todo">清单</a>
+        <a class="nav-link" href="#calendar" data-view="calendar">日程</a>
         <a class="nav-link" href="#games" data-view="games">游戏</a>
       </nav>
       <div class="header-actions">
-        <button class="icon-button" id="theme-toggle" aria-label="切换明暗模式" title="切换明暗模式"><i data-lucide="sun-moon"></i></button>
+        <button class="icon-button scene-theme-toggle" id="theme-toggle" aria-label="进入月读（夜间模式）" title="切换明暗模式"><i data-lucide="sun-moon"></i><span id="theme-label">进入月读</span></button>
         <button class="manage-button" id="open-manager"><i data-lucide="sliders-horizontal"></i><span>管理台</span></button>
       </div>
     </header>
 
-    <main id="home" class="page-shell">
-      <section class="quick-strip status-strip" id="status" aria-label="最近状态">
-        <div class="quick-item"><span class="quick-label">当前位置</span><strong id="location-value">等待定位</strong><small id="location-note">浏览器允许后自动更新</small></div>
-        <div class="quick-item"><span class="quick-label">当地天气</span><strong id="weather-value">--°</strong><small id="weather-note">天气频道准备中</small></div>
-        <div class="quick-item"><span class="quick-label">本周状态</span><strong>保持好奇</strong><small>3 项进行中</small></div>
-      </section>
+    <main id="home" class="scene-home">
+      <div class="scene-art scene-art-day" aria-hidden="true"></div>
+      <div class="scene-art scene-art-night" id="concert" aria-hidden="true">
+        <div class="concert-frame">
+          <img class="concert-wide" src="assets/tsukuyomi-stage.webp" alt="" />
+          <canvas class="concert-lights" id="concert-lights" width="1200" height="675"></canvas>
+          <div class="concert-laser concert-laser-left"><div class="concert-fan"><i></i><i></i><i></i></div></div>
+          <div class="concert-laser concert-laser-right"><div class="concert-fan"><i></i><i></i><i></i></div></div>
+          <img class="concert-close" id="concert-close" src="assets/tsukuyomi-stage-close.webp" alt="" decoding="async" />
+          <div class="concert-mist"></div>
+        </div>
+      </div>
+      <div class="scene-shade" aria-hidden="true"></div>
+      <div class="scene-heading">
+        <h1 id="home-title" tabindex="-1">珍惜当下<span>就是穿越时空</span></h1>
+      </div>
 
-      <section class="hero-grid section-anchor">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="pulse-dot"></span>现在在线 · 记录进行中</div>
-          <h1 class="hero-title" aria-label="珍惜当下就是穿越时空">
-            <span class="title-top" aria-hidden="true">珍惜当下</span>
-            <span class="title-bottom" aria-hidden="true"><span class="title-small">就是</span>穿越时空</span>
-          </h1>
-          <p class="hero-intro">这里是 Keyi 的个人博客。主题可能随最近喜欢的动漫更新，文章更新时间不定，欢迎追踪！</p>
-          <div class="hero-actions">
-            <a class="primary-button" href="#articles"><i data-lucide="arrow-down-right"></i>浏览文章</a>
-            <a class="text-button" href="#status">最近状态 <i data-lucide="arrow-up-right"></i></a>
+      <div class="scene-room" aria-label="彩叶家的小物件">
+        <a class="room-laptop room-prop" aria-label="打开电脑，查看最新文章" href="#posts"><img src="assets/iroha-laptop.webp" alt="" /></a>
+        <div class="room-lamp-wrap">
+          <button class="room-lamp" id="room-lamp" type="button" aria-label="点亮吊灯" aria-pressed="false"><span class="lamp-cutout" aria-hidden="true"></span></button>
+          <p id="room-signal" class="room-signal" role="status"></p>
+        </div>
+        <div class="room-clock-wrap">
+          <button class="room-clock" id="clock-toggle" type="button" aria-label="查看时钟"><time id="room-clock-time" aria-label="当前时间"><span class="clock-digit" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span><span class="clock-colon" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span></time></button>
+          <p class="room-signal" id="clock-message" role="status"></p>
+        </div>
+        <a class="room-calendar room-prop" href="#calendar" aria-label="打开冰箱挂历，查看日历与清单"><img src="assets/iroha-calendar.webp" alt="" /></a>
+        <div class="room-washer" id="room-washer">
+          <div class="washer-tub" aria-hidden="true"></div>
+          <div class="washer-hinge" aria-hidden="true"><div class="washer-lid"></div></div>
+          <div class="washer-rise" aria-hidden="true">
+            <img src="assets/kaguya-washer.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，眨眼比了个耶。" />
+            <img src="assets/kaguya-washer-pout.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，闭着眼睛噘了噘嘴。" />
+            <img src="assets/kaguya-washer-wave.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，笑着挥了挥手。" />
           </div>
-          <div class="signal-line"><span>CURATED BY KEYI</span><span>VOL. 01 / 2026</span></div>
+          <button class="washer-toggle" id="washer-toggle" type="button" aria-label="打开洗衣机盖" aria-expanded="false"></button>
+          <span class="easter-status" id="washer-status" role="status"></span>
         </div>
-        <div class="hero-stage" aria-label="月光虚拟舞台视觉">
-          <div class="stage-topline"><span>MOON STAGE / 01</span><span>LIVE</span></div>
-          <div class="moon-orbit orbit-a"></div>
-          <div class="moon-orbit orbit-b"></div>
-          <a class="moon-core" href="#about" aria-label="查看 Keyi 的个人介绍"><span>KEYI</span><small>个人简介</small></a>
-          <div class="stage-caption"><span>「今天也把世界<br />调成自己的频率。」</span><i data-lucide="sparkles"></i></div>
-          <div class="stage-index">01<br /><span>05</span></div>
+        <button class="room-fan" id="room-fan" type="button" aria-label="摇头风扇" aria-pressed="false">
+          <span class="fan-view fan-front" aria-hidden="true"></span><span class="fan-view fan-left-mid" aria-hidden="true"></span><span class="fan-view fan-left-side" aria-hidden="true"></span><span class="fan-view fan-right-mid" aria-hidden="true"></span><span class="fan-view fan-right-side" aria-hidden="true"></span><span class="fan-view fan-base" aria-hidden="true"></span>
+        </button>
+        <img class="room-cutlery" src="assets/iroha-cutlery.webp" alt="" />
+        <a class="room-headphones room-prop" href="#music" aria-label="打开粉色猫耳耳机，查看曲目"><img src="assets/kaguya-headphones.webp" alt="" /></a>
+        <div class="room-collection">
+          <a class="room-collectible room-films" href="#films" aria-label="推荐影片" title="推荐影片"><span class="room-object-art" aria-hidden="true"></span><span class="room-object-label" aria-hidden="true">影片</span></a>
+          <a class="room-collectible room-books" href="#books" aria-label="推荐书籍" title="推荐书籍"><span class="room-object-art" aria-hidden="true"></span><span class="room-object-label" aria-hidden="true">书籍</span></a>
+          <a class="room-collectible room-bag" href="#album" aria-label="纪念相册" title="纪念相册"><span class="room-object-art" aria-hidden="true"></span><span class="room-object-label" aria-hidden="true">相册</span></a>
         </div>
-      </section>
+        <button class="room-meal" id="room-meal" type="button" aria-label="点一下蛋包饭">
+          <img src="assets/kaguya-omurice.webp" alt="" loading="lazy" />
+          <span class="meal-sparkles" aria-hidden="true">✦ ✦</span>
+        </button>
+      </div>
 
-      <section class="content-grid section-anchor" id="posts">
+      <div class="scene-world" aria-label="月读的小物件">
+        <button class="concert-cue" id="concert-cue" type="button"><span class="concert-ring" aria-hidden="true"></span><span id="concert-cue-label">点亮舞台</span></button>
+        <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
+        <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
+        <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
+        <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
+        <output class="coin-pocket" id="coin-pocket" aria-live="polite">金币：0</output>
+        <div class="pet-path" id="pet-path" hidden>
+          <div class="pet-position" id="pet-position">
+            <button class="world-pet" id="world-pet" type="button" aria-label="摸摸不死"><img src="assets/kaguya-fushi.webp" alt="" /><span class="pet-spark" aria-hidden="true">✦</span><span class="pet-held-coin" id="pet-held-coin" aria-hidden="true" hidden></span></button>
+            <span class="pet-pickup" id="pet-pickup" aria-hidden="true" hidden>+1</span>
+            <output class="pet-message" id="pet-message" aria-live="polite"></output>
+          </div>
+        </div>
+      </div>
+
+      <nav class="scene-dock" aria-label="首页入口">
+        <a href="#posts"><i data-lucide="notebook-pen" aria-hidden="true"></i><span>文章</span></a>
+        <a href="#calendar" aria-label="日历与清单"><i data-lucide="calendar-days" aria-hidden="true"></i><span>日程</span></a>
+        <a href="#games"><i data-lucide="gamepad-2" aria-hidden="true"></i><span>游戏</span></a>
+        <a href="#music"><i data-lucide="headphones" aria-hidden="true"></i><span>音乐</span></a>
+        <a href="#stage" id="concert-shortcut"><i data-lucide="sparkles" aria-hidden="true"></i><span>舞台</span></a>
+        <a href="#status"><i data-lucide="cloud-sun" aria-hidden="true"></i><span>状态</span></a>
+        <a href="#about"><i data-lucide="circle-user-round" aria-hidden="true"></i><span>关于</span></a>
+      </nav>
+
+      <dialog class="scene-panel" id="scene-panel" aria-labelledby="scene-panel-title">
+        <div class="scene-panel-bar"><span id="scene-panel-title"></span><button class="icon-button scene-panel-close" id="scene-panel-close" type="button" aria-label="关闭面板" autofocus>×</button></div>
+        <div class="scene-panel-content" id="scene-panel-content">
+
+      <section class="content-grid section-anchor" id="posts" data-home-panel="文章" hidden>
         <div class="section-heading"><div><span class="section-kicker">01 / NOTES</span><h2>写了什么？</h2></div><a class="section-link" href="#articles">全部文章 <i data-lucide="arrow-right"></i></a></div>
         <div class="post-layout">
           <article class="featured-post" data-post-id="featured">
@@ -92,22 +171,16 @@
         </div>
       </section>
 
-      <div class="activity-grid">
-      <section class="dashboard-grid section-anchor">
-        <div class="module-block games-block" id="games">
-          <div class="section-heading compact"><div><span class="section-kicker">03 / PLAY LOG</span><h2>最近在玩</h2></div><a class="section-link" href="https://steamcommunity.com/profiles/76561199761105916/" target="_blank" rel="noreferrer">Steam <i data-lucide="external-link"></i></a></div>
+        <div class="module-block games-block" id="games" data-home-panel="最近在玩" hidden>
+          <div class="section-heading compact"><div><span class="section-kicker">03 / PLAY LOG</span><h2>最近在玩</h2></div><div class="games-actions"><button class="doge-box" id="doge-box" type="button" aria-label="打开游戏区旁的小纸箱"><i data-lucide="paw-print" aria-hidden="true"></i></button><a class="section-link" href="https://steamcommunity.com/profiles/76561199761105916/" target="_blank" rel="noreferrer">Steam <i data-lucide="external-link"></i></a></div></div>
           <p id="games-status" class="games-status" aria-live="polite"></p><div id="games-list" class="games-list"></div>
+          <div class="doge-run" id="doge-run" aria-hidden="true"><span class="doge-pixel"></span><span class="doge-star">✦</span></div>
+          <p class="easter-status" id="doge-status" role="status"></p>
         </div>
-        <div class="module-block todo-block" id="todo">
-          <div class="section-heading compact"><div><span class="section-kicker">04 / OPEN LOOP</span><h2>公开清单</h2></div><button class="icon-button small" id="add-todo" aria-label="添加清单项目" title="添加清单项目"><i data-lucide="plus"></i></button></div>
-          <div class="todo-progress"><div><span>本周完成度</span><strong id="todo-progress-value">0%</strong></div><div class="progress-track"><span id="todo-progress-bar"></span></div></div>
-          <div id="todo-list" class="todo-list"></div>
-        </div>
-      </section>
-
-      <section class="calendar-section section-anchor" id="calendar" aria-labelledby="calendar-title">
+      <section class="agenda-board section-anchor" id="calendar" data-home-panel="日历与清单" hidden>
+        <section class="calendar-section" aria-labelledby="calendar-title">
         <div class="section-heading calendar-heading">
-          <div><span class="section-kicker">02 / CALENDAR</span><h2 id="calendar-title">本月日程</h2></div>
+          <div><h2 id="calendar-title">日历</h2></div>
           <div class="calendar-controls" aria-label="切换月份">
             <button class="icon-button small" id="calendar-prev" aria-label="上个月" title="上个月"><i data-lucide="chevron-left"></i></button>
             <strong id="calendar-month" aria-live="polite"></strong>
@@ -117,32 +190,93 @@
         </div>
         <div class="calendar-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="calendar-grid" id="calendar-grid"></div>
+        <div class="calendar-postcard" id="calendar-postcard" hidden></div>
+        </section>
+        <section class="module-block todo-block" id="todo" aria-labelledby="agenda-todo-title">
+          <div class="section-heading compact"><h2 id="agenda-todo-title">清单</h2><button class="icon-button small" id="add-todo" aria-label="添加清单项目" title="添加清单项目"><i data-lucide="plus"></i></button></div>
+          <div class="todo-progress"><div><span>本周完成度</span><strong id="todo-progress-value">0%</strong></div><div class="progress-track"><span id="todo-progress-bar"></span></div></div>
+          <div id="todo-list" class="todo-list"></div>
+        </section>
       </section>
 
-      <section class="reserved-block module-block" aria-label="预留模块">
-        <div class="section-heading compact"><div><span class="section-kicker">SOON / AUDIO</span><h2>最近在听</h2></div></div>
-        <div class="reserved-copy">音乐模块预留中<span>COMING SOON</span></div>
+      <section class="module-block" id="music" data-home-panel="曲目" aria-labelledby="music-title" hidden>
+        <div class="section-heading compact"><div><h2 id="music-title">演出曲目</h2></div><a class="section-link" href="https://www.cho-kaguyahime.com/music/streaming.html" target="_blank" rel="noreferrer">官方歌单</a></div>
+        <ul class="moon-tracks">
+          <li><button type="button" data-track="qbT7bBYz5YA" aria-pressed="false"><span class="track-play" aria-hidden="true">▶</span><span><strong>Ex-Otogibanashi</strong><small>月见八千代 · 主题曲</small></span><span class="track-wave" aria-hidden="true"></span></button></li>
+          <li><button type="button" data-track="356MRZ6P5h0" aria-pressed="false"><span class="track-play" aria-hidden="true">▶</span><span><strong>ray 超かぐや姫！Version</strong><small>辉夜 &amp; 月见八千代 · 片尾曲</small></span><span class="track-wave" aria-hidden="true"></span></button></li>
+        </ul>
+        <div class="concert-player" id="concert-player" hidden>
+          <iframe id="concert-video" title="官方音乐录影带" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          <a class="section-link" id="concert-video-link" target="_blank" rel="noreferrer">在 YouTube 打开官方 MV</a>
+        </div>
       </section>
-      </div>
+      <section class="room-collection-panel" id="books" data-home-panel="推荐书籍" hidden>
+        <ul class="room-title-list" data-collection-list></ul>
+        <button class="text-button" type="button" data-collection-edit hidden>编辑书单</button>
+        <form class="room-collection-form" hidden>
+          <label>每行填写一个书名<textarea name="titles" rows="6"></textarea></label>
+          <div class="room-collection-actions"><button class="primary-button" type="submit">保存书单</button><button class="text-button" type="button" data-collection-cancel>取消</button></div>
+        </form>
+        <p class="room-collection-status" role="status"></p>
+      </section>
 
-      <section class="about-section section-anchor" id="about" aria-labelledby="about-title">
+      <section class="room-collection-panel" id="films" data-home-panel="推荐影片" hidden>
+        <ul class="room-title-list" data-collection-list></ul>
+        <button class="text-button" type="button" data-collection-edit hidden>编辑片单</button>
+        <form class="room-collection-form" hidden>
+          <label>每行填写一个片名<textarea name="titles" rows="6"></textarea></label>
+          <div class="room-collection-actions"><button class="primary-button" type="submit">保存片单</button><button class="text-button" type="button" data-collection-cancel>取消</button></div>
+        </form>
+        <p class="room-collection-status" role="status"></p>
+      </section>
+
+      <section class="room-collection-panel" id="album" data-home-panel="纪念相册" hidden>
+        <ul class="room-album-grid" data-collection-list></ul>
+        <button class="text-button" type="button" data-collection-edit hidden>编辑相册</button>
+        <form class="room-collection-form" hidden>
+          <label>选择照片<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+          <label>照片说明（选填）<input name="caption" type="text" maxlength="120" /></label>
+          <p class="room-collection-note">上传后的照片对访客可见。</p>
+          <div class="room-collection-actions"><button class="primary-button" type="submit">上传照片</button><button class="text-button" type="button" data-collection-cancel>完成编辑</button></div>
+        </form>
+        <p class="room-collection-status" role="status"></p>
+      </section>
+
+      <section class="about-section section-anchor" id="about" data-home-panel="关于我" aria-labelledby="about-title" hidden>
         <div class="about-heading">
           <span class="section-kicker">05 / ABOUT</span>
           <h2 id="about-title">关于我</h2>
           <small>KEYI / PERSONAL INTRODUCTION</small>
         </div>
         <div class="about-copy">
-          <p class="about-lead">你好，我是 Keyi，一个就读于通信工程专业的大三本科生。</p>
-          <p>由于本人对前端一窍不通，所以此网站完全是驾驶codex完成，可能有很多不成熟的地方，恳请多多谅解。</p>
-          <p>因为有一些东西并不想要公开在自己的社交媒体上，我会在这里记录一些乱七八糟的感想、或许一点点学习经验，以及最近读到或看到的内容。比起一份固定的自我说明，我更希望这些持续更新的文字能慢慢拼凑出我的样子。</p>
-          <p>这个网站也会和我一起变化。新的主题、新的文章、没有完成的清单，以及美好的平淡瞬间，都会在这里留下痕迹。</p>
+          <p class="about-lead">由于本人对前端一窍不通，本站基本上是驾驶 Codex 搭建起来的。如果遇到什么奇奇怪怪的 bug，还请多多包涵。</p>
+          <p>建这个网站的初衷其实很简单，有些东西想写下来，又不太想发在自己的社交媒体上，总感觉有点像自我意识过剩了。于是决定给自己找一块小小的地方，放一些乱七八糟的感想、偶尔总结的学习经验，还有最近读过的书、看过的作品，以及一些值得记下来的小事。</p>
+          <p>至于要怎么介绍自己，我暂时也没想好。毕竟人的想法总是在变，今天写下的东西，说不定过几个月自己看了都会觉得好笑。比起一本正经地介绍自己，还是期待你从我的文字拼凑、猜想出我的形象。毕竟，模糊也是一种美（笑）。</p>
+          <p>总之，欢迎来到我的互联网小窝！</p>
         </div>
       </section>
 
-      <footer class="site-footer"><span>KEYI / PERSONAL FREQUENCY</span><span>Made for small thoughts & big worlds.</span><span id="footer-clock">--:--</span></footer>
+      <section class="quick-strip status-strip" id="status" data-home-panel="最近状态" aria-label="最近状态" hidden>
+        <div class="quick-item"><span class="quick-label">天气地点</span><strong id="location-value">正在读取…</strong><small id="location-note"></small></div>
+        <div class="quick-item"><span class="quick-label">站主天气</span><strong id="weather-value">--°</strong><small id="weather-note"></small><small id="weather-source" hidden><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small></div>
+        <div class="quick-item" aria-live="polite"><span class="quick-label">本周状态</span><strong id="weekly-status">正在读取待办…</strong><small id="weekly-status-summary"></small></div>
+      </section>
+
+      <section class="hero-stage" id="stage" data-home-panel="月光舞台" hidden>
+        <div class="stage-topline"><button class="stage-live" id="stage-live" type="button" aria-label="点亮月读舞台" aria-pressed="false"><span aria-hidden="true"></span>LIVE</button></div>
+        <div class="stage-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="moon-orbit orbit-a"></div>
+        <div class="moon-orbit orbit-b"></div>
+        <a class="moon-core" href="#about" aria-label="查看 Keyi 的个人介绍"><span>KEYI</span><small>个人简介</small></a>
+        <div class="stage-caption"><span>「今天也把世界<br />调成自己的频率。」</span><button class="stage-note-toggle" id="stage-note-toggle" type="button" aria-label="查看这张舞台图片的幕后笔记" aria-expanded="false" aria-controls="stage-note"><span aria-hidden="true">✦</span></button></div>
+        <p class="stage-note" id="stage-note" hidden>画面里的辉夜和彩叶，把「珍惜当下」变成了一个拥抱。</p>
+      </section>
+        </div>
+      </dialog>
     </main>
 
     <section class="archive-page page-shell" id="archive-view" hidden aria-labelledby="archive-title">
+      <a class="icon-button archive-back" href="#home" aria-label="返回首页"><span aria-hidden="true">←</span></a>
       <div class="archive-heading">
         <div><span class="section-kicker">NOTES / ARCHIVE</span><h1 id="archive-title">全部文章</h1></div>
         <p id="archive-count"></p>
@@ -164,7 +298,7 @@
     <div class="modal-backdrop" id="manager-modal" hidden>
       <section class="manager-panel" role="dialog" aria-modal="true" aria-labelledby="manager-title">
         <div class="manager-header"><div><span class="section-kicker">PRIVATE CONTROL ROOM</span><h2 id="manager-title">管理台</h2><small id="manager-identity"></small></div><div class="manager-header-actions"><button class="text-button" id="logout-button" type="button">退出</button><button class="icon-button" id="close-manager" aria-label="关闭管理台"><i data-lucide="x"></i></button></div></div>
-        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button></div>
+        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button></div>
         <div class="manager-view active" id="manager-editor">
           <div class="editor-toolbar"><label class="file-button"><i data-lucide="upload"></i>导入 Markdown + 图片<input id="markdown-upload" type="file" accept=".md,.markdown,text/markdown,image/*" multiple /></label><label class="file-button"><i data-lucide="image-plus"></i>插入图片<input id="image-upload" type="file" accept="image/*" /></label><button class="icon-button small" id="clear-editor" aria-label="清空编辑器" title="清空编辑器"><i data-lucide="eraser"></i></button></div>
           <div class="editor-grid"><div><input class="title-input" id="post-title-input" placeholder="文章标题" /><input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" /><textarea id="markdown-input" spellcheck="false" placeholder="# 写下标题\n\n支持 Markdown、代码块、图片和数学公式。"></textarea></div><div class="preview-pane"><div class="preview-label">LIVE PREVIEW</div><article id="markdown-preview" class="markdown-body"></article></div></div>
@@ -172,6 +306,18 @@
           <section class="post-management" aria-labelledby="post-management-title"><div class="post-management-heading"><div><span class="section-kicker">POSTS</span><h3 id="post-management-title">文章管理</h3></div><span class="post-management-note">编辑或删除已保存文章</span></div><div id="manager-post-list" class="manager-post-list"></div></section>
         </div>
         <div class="manager-view" id="manager-todo"><div class="todo-form"><input id="todo-input" placeholder="添加一个公开目标" /><input id="todo-date" type="date" aria-label="截止日期" /><button class="primary-button" id="save-todo"><i data-lucide="plus"></i>添加</button></div><div id="manager-todo-list" class="manager-todo-list"></div></div>
+        <div class="manager-view" id="manager-weather">
+          <form id="weather-settings-form" class="weather-settings-form">
+            <label>访客看到的地点名称（选填）<input id="weather-location-label" type="text" maxlength="60" placeholder="站主所在地" /></label>
+            <p class="weather-settings-note">点击后，浏览器会请求一次定位。网站保存大致位置，用于向 Open-Meteo 查询天气。访客只看到你填写的名称和天气。</p>
+            <div class="weather-settings-actions">
+              <button class="primary-button" type="submit">使用当前位置</button>
+              <button class="text-button" id="save-weather-label" type="button" hidden>保存地点名称</button>
+              <button class="text-button" id="clear-weather-settings" type="button" hidden>停止显示天气</button>
+            </div>
+            <p id="weather-settings-message" class="weather-settings-note" role="status"></p>
+          </form>
+        </div>
       </section>
     </div>
     <div class="modal-backdrop" id="login-modal" hidden>
@@ -189,5 +335,9 @@
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
     <script src="vendor/raindrop-fx/index.js"></script>
     <script src="app.js"></script>
+    <script src="home-scene.js"></script>
+    <script src="site-weather.js"></script>
+    <script src="room-collections.js"></script>
+    <script src="concert.js"></script>
   </body>
 </html>

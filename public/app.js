@@ -7,8 +7,8 @@ function toLocalISO(date) {
   return `${year}-${month}-${day}`;
 }
 
-function dateWithOffset(days) {
-  const date = new Date();
+function dateWithOffset(days, from = new Date()) {
+  const date = new Date(from);
   date.setHours(12, 0, 0, 0);
   date.setDate(date.getDate() + days);
   return toLocalISO(date);
@@ -227,16 +227,26 @@ const setStored = (key, value) => {
 
 let posts = [];
 let todos = [];
+let postsError = "";
+let todosError = "";
+let todosLoaded = false;
 let adminPosts = [];
 const postDetails = new Map();
 let calendarCursor = new Date();
 calendarCursor.setDate(1);
 calendarCursor.setHours(12, 0, 0, 0);
 let calendarTracksCurrentMonth = true;
-let observedMonth = `${new Date().getFullYear()}-${new Date().getMonth()}`;
+let calendarMemoryDate = "";
+let observedDate = toLocalISO(new Date());
 let editorMedia = {};
 let editingPostId = null;
 const authState = { authenticated: false, csrfToken: "", admin: null };
+
+function setAuthState(next) {
+  const wasAuthenticated = authState.authenticated;
+  Object.assign(authState, next);
+  if (wasAuthenticated !== authState.authenticated) document.dispatchEvent(new Event("keyi-auth-change"));
+}
 
 async function apiFetch(path, options = {}) {
   const headers = { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) };
@@ -244,28 +254,44 @@ async function apiFetch(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401) { authState.authenticated = false; authState.csrfToken = ""; closeModals(); }
+    if (response.status === 401) { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); }
     throw new Error(data.error?.message || "请求失败");
   }
   return data;
 }
 
 async function refreshAuth() {
-  try { Object.assign(authState, await apiFetch("/api/auth/session")); if (authState.admin) $("#manager-identity").textContent = `已登录：${authState.admin.username}`; } catch { authState.authenticated = false; }
+  try { setAuthState(await apiFetch("/api/auth/session")); if (authState.admin) $("#manager-identity").textContent = `已登录：${authState.admin.username}`; } catch { setAuthState({ authenticated: false, csrfToken: "", admin: null }); }
+}
+
+async function fetchContentList(key) {
+  const data = await apiFetch(`/api/${key}`);
+  if (!Array.isArray(data[key])) throw new Error("内容接口没有返回有效数据，请检查网站后端");
+  return data[key];
+}
+
+function contentError(result) {
+  if (result.status === "fulfilled") return "";
+  if (result.reason instanceof TypeError) return "无法连接网站后端，请确认服务正在运行，再刷新页面。";
+  return `内容暂时无法加载：${result.reason.message}。`;
+}
+
+function contentNotice(message) {
+  return `<p class="empty-state">${escapeHtml(message)}</p>`;
 }
 
 async function loadContent() {
-  try {
-    const [postData, todoData] = await Promise.all([apiFetch("/api/posts"), apiFetch("/api/todos")]);
-    posts = postData.posts || [];
-    todos = todoData.todos || [];
-    renderPosts(); renderArchive(); renderRoute(); renderTodos();
-  } catch (error) {
-    posts = []; todos = [];
-    renderPosts(); renderArchive(); renderTodos();
-    const message = `内容暂时无法加载：${error.message}`;
-    ["#post-list", "#todo-list", "#archive-list"].forEach((selector) => { const element = $(selector); if (element) element.innerHTML = `<p class="empty-state">${escapeHtml(message)}，请刷新重试。</p>`; });
+  if (location.protocol === "file:") {
+    postsError = todosError = "当前是文件预览。请在项目目录运行 npm start，再用终端显示的本地网址打开网站。";
+  } else {
+    const [postResult, todoResult] = await Promise.allSettled([fetchContentList("posts"), fetchContentList("todos")]);
+    posts = postResult.status === "fulfilled" ? postResult.value : [];
+    todos = todoResult.status === "fulfilled" ? todoResult.value : [];
+    postsError = contentError(postResult);
+    todosError = contentError(todoResult);
   }
+  todosLoaded = true;
+  renderPosts(); renderArchive(); renderRoute(); renderTodos();
 }
 
 async function loadAdminPosts() {
@@ -555,12 +581,21 @@ function getPost(id) {
 }
 
 function renderPosts() {
+  if (postsError) {
+    $("#post-list").innerHTML = contentNotice(postsError);
+    return;
+  }
   const latestPosts = getAllPosts().filter((post) => post.id !== "featured").slice(0, 3);
   $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${post.id}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
 function renderArchive() {
+  if (postsError) {
+    $("#archive-count").textContent = "";
+    $("#archive-list").innerHTML = contentNotice(postsError);
+    return;
+  }
   const allPosts = getAllPosts();
   $("#archive-count").textContent = `${allPosts.length} 篇记录`;
   $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
@@ -618,16 +653,52 @@ async function loadSteamGames() {
   }
 }
 
+function getWeeklyStatus(items, now) {
+  const today = toLocalISO(now);
+  const lastDay = dateWithOffset(6, now);
+  // The calendar already shows due dates from these same to-do records.
+  const pending = items.filter((item) => !item.done);
+  const dueSoon = pending.filter((item) => item.dueDate >= today && item.dueDate <= lastDay).length;
+  const overdue = pending.filter((item) => item.dueDate && item.dueDate < today).length;
+  const details = [`待办 ${pending.length} 项`, `7 天内到期 ${dueSoon} 项`];
+  if (overdue) details.push(`已逾期 ${overdue} 项`);
+
+  const month = now.getMonth() + 1;
+  let message = "手头有点事，慢慢来";
+  if (!pending.length) message = "最近比较闲，或许正在享受生活";
+  else if (month === 6 || month === 12) message = "严苛的期末月几乎要了我的命";
+  else if (pending.length >= 5 || dueSoon >= 3 || overdue >= 2) message = "已忙晕😵‍💫";
+  else if (overdue) message = "DDL 不要追杀我😖";
+  else if (pending.length >= 3 || dueSoon >= 2) message = "事情有点多...赶due中";
+
+  return { message, summary: details.join(" · ") };
+}
+
+function renderWeeklyStatus(now = new Date()) {
+  if (!todosLoaded) return;
+  const status = $("#weekly-status");
+  const summary = $("#weekly-status-summary");
+  if (todosError) {
+    status.textContent = "暂时读不到待办";
+    summary.textContent = "打开日程可以查看加载提示。";
+    return;
+  }
+  const current = getWeeklyStatus(todos, now);
+  status.textContent = current.message;
+  summary.textContent = current.summary;
+}
+
 function renderTodos() {
   const completed = todos.filter((todo) => todo.done).length;
   const percentage = todos.length ? Math.round(completed / todos.length * 100) : 0;
   $("#todo-progress-value").textContent = `${percentage}%`;
   $("#todo-progress-bar").style.width = `${percentage}%`;
-  $("#todo-list").innerHTML = todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
+  $("#todo-list").innerHTML = todosError ? contentNotice(todosError) : todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
   $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${todo.id}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
   $$('[data-todo-id]').forEach((input) => input.addEventListener("change", async () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (!item) return; input.disabled = true; try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: input.checked, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); renderTodos(); } }));
   $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", async () => { const item = todos.find((todo) => String(todo.id) === button.dataset.deleteTodo); if (!item || !window.confirm(`确定删除清单“${item.text}”吗？`)) return; try { await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "DELETE", body: JSON.stringify({ version: item.version }) }); todos = todos.filter((todo) => String(todo.id) !== String(item.id)); renderTodos(); } catch (error) { alert(error.message); } }));
   renderCalendar();
+  renderWeeklyStatus();
   renderIcons();
 }
 
@@ -640,6 +711,13 @@ function formatDueDate(isoDate, includeYear = false) {
   return includeYear ? `${year}.${month}.${day}` : `${month}.${day}`;
 }
 
+function renderCalendarPostcard() {
+  const postcard = $("#calendar-postcard");
+  const memories = getAllPosts().filter((post) => post.publishedOn === calendarMemoryDate);
+  postcard.hidden = !memories.length;
+  postcard.innerHTML = memories.length ? `<time datetime="${calendarMemoryDate}">${formatDueDate(calendarMemoryDate, true)} · 来自这一天的明信片</time>${memories.map((post) => `<a href="#post/${encodeURIComponent(post.id)}">${escapeHtml(post.title)}</a>${post.excerpt ? `<p>${escapeHtml(post.excerpt)}</p>` : ""}`).join("")}` : "";
+}
+
 function renderCalendar() {
   const grid = $("#calendar-grid");
   if (!grid) return;
@@ -648,6 +726,7 @@ function renderCalendar() {
   const firstDay = new Date(year, month, 1, 12);
   const mondayOffset = (firstDay.getDay() + 6) % 7;
   const today = toLocalISO(new Date());
+  const memoryDates = new Set(posts.map((post) => post.publishedOn));
   $("#calendar-month").textContent = `${year}年 ${month + 1}月`;
   grid.innerHTML = Array.from({ length: 42 }, (_, index) => {
     const date = new Date(year, month, 1 - mondayOffset + index, 12);
@@ -658,23 +737,29 @@ function renderCalendar() {
     const tooltipItems = scheduleItems.map((item) => item.todo ? `<button class="calendar-tooltip-todo ${item.todo.done ? "done" : ""}" data-calendar-todo-id="${item.todo.id}" title="${escapeAttribute(item.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(item.text)}</button>` : `<span class="calendar-tooltip-event ${item.kind}-event">${escapeHtml(item.text)}</span>`).join("");
     const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", scheduleItems.length ? "has-schedule" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
     const dotClass = dayEvents.some((event) => event.kind === "holiday") ? "holiday-dot" : dayEvents.some((event) => event.kind === "workday") ? "workday-dot" : "";
-    return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span>${scheduleItems.length ? `<i class="calendar-dot ${dotClass}" aria-hidden="true"></i><div class="calendar-tooltip" role="tooltip">${tooltipItems}</div>` : ""}</div>`;
+    const memory = date.getMonth() === month && memoryDates.has(isoDate)
+      ? `<button class="calendar-memory" type="button" data-calendar-memory="${isoDate}" aria-label="${month + 1}月${date.getDate()}日的明信片" aria-expanded="${calendarMemoryDate === isoDate}" aria-controls="calendar-postcard"><span aria-hidden="true">☾</span></button>`
+      : "";
+    return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span>${scheduleItems.length ? `<i class="calendar-dot ${dotClass}" aria-hidden="true"></i><div class="calendar-tooltip" role="tooltip">${tooltipItems}</div>` : ""}${memory}</div>`;
   }).join("");
   $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", async () => {
     const item = todos.find((todo) => String(todo.id) === button.dataset.calendarTodoId);
     if (!item) return;
     try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: !item.done, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); }
   }));
+  renderCalendarPostcard();
   renderIcons();
 }
 
 function moveCalendar(monthDelta) {
+  calendarMemoryDate = "";
   calendarCursor = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + monthDelta, 1, 12);
   calendarTracksCurrentMonth = false;
   renderCalendar();
 }
 
 function resetCalendarToCurrentMonth() {
+  calendarMemoryDate = "";
   calendarCursor = new Date();
   calendarCursor.setDate(1);
   calendarCursor.setHours(12, 0, 0, 0);
@@ -726,6 +811,7 @@ async function deletePost(id) {
   if (editingPostId === id) $("#clear-editor").click();
   renderPosts();
   renderArchive();
+  renderCalendar();
   renderManagerPosts();
 }
 
@@ -763,6 +849,7 @@ async function savePost() {
   if (isEditing) { posts = posts.map((post) => post.id === savedPost.id ? { ...post, ...savedPost } : post); adminPosts = adminPosts.map((post) => post.id === savedPost.id ? savedPost : post); } else { posts = [savedPost, ...posts]; adminPosts = [savedPost, ...adminPosts]; }
   renderPosts();
   renderArchive();
+  renderCalendar();
   renderManagerPosts();
   $("#editor-status").textContent = `已保存到数据库 · ${readingTimeLabel(savedPost)}`;
   $("#post-title-input").value = "";
@@ -803,34 +890,36 @@ async function importLegacyContent() {
   try { const snapshot = buildLegacySnapshot(); const result = await apiFetch("/api/admin/content-import", { method: "POST", body: JSON.stringify({ snapshot }) }); if (!result.imported && result.alreadyImported) { $("#editor-status").textContent = "这份内容已经导入过"; return; } $("#editor-status").textContent = `已恢复 ${result.posts} 篇文章和 ${result.todos} 条 To-do；日程已重新关联`; await loadContent(); await loadAdminPosts(); } catch (error) { $("#editor-status").textContent = error.message; }
 }
 
-function initWeather() {
-  if (!navigator.geolocation) { $("#location-value").textContent = "未支持定位"; $("#location-note").textContent = "可在后续设置固定城市"; return; }
-  navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-    try {
-      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${coords.latitude}&longitude=${coords.longitude}&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m&timezone=auto`;
-      const placeUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=zh`;
-      const [weatherResult, placeResult] = await Promise.allSettled([fetch(weatherUrl), fetch(placeUrl)]);
-      if (weatherResult.status !== "fulfilled" || !weatherResult.value.ok) throw new Error("Weather request failed");
-      const data = await weatherResult.value.json(); const current = data.current;
-      const descriptions = { 0: "晴朗", 1: "大致晴朗", 2: "局部多云", 3: "阴天", 45: "雾", 51: "毛毛雨", 61: "小雨", 63: "中雨", 71: "小雪", 80: "阵雨", 95: "雷雨" };
-      $("#weather-value").textContent = `${Math.round(current.temperature_2m)}°`;
-      $("#weather-note").textContent = `${descriptions[current.weather_code] || "天气平稳"} · 湿度 ${current.relative_humidity_2m}%`;
-      if (placeResult.status === "fulfilled" && placeResult.value.ok) {
-        const place = await placeResult.value.json();
-        const province = place.principalSubdivision || place.localityInfo?.administrative?.[1]?.name;
-        const city = place.city || place.locality || place.localityInfo?.administrative?.[2]?.name;
-        $("#location-value").textContent = [province, city].filter(Boolean).join(" · ") || "当前位置";
-      } else {
-        $("#location-value").textContent = "当前位置";
-      }
-      $("#location-note").textContent = `风速 ${Math.round(current.wind_speed_10m)} km/h · 自动更新`;
-    } catch { $("#location-note").textContent = "天气服务暂时不可用"; }
-  }, () => { $("#location-value").textContent = "定位未授权"; $("#location-note").textContent = "允许浏览器定位后即可显示"; }, { timeout: 8000 });
-}
-
 function initTheme() {
-  if (getStored("keyi-theme", "light") === "dark") document.body.classList.add("dark");
-  $("#theme-toggle").addEventListener("click", () => { document.body.classList.toggle("dark"); setStored("keyi-theme", document.body.classList.contains("dark") ? "dark" : "light"); });
+  const toggle = $("#theme-toggle");
+  const entry = $("#moon-entry");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function applyTheme(dark) {
+    document.body.classList.toggle("dark", dark);
+    $("#theme-label").textContent = dark ? "回到彩叶家" : "进入月读";
+    toggle.setAttribute("aria-label", dark ? "回到彩叶家（白天模式）" : "进入月读（夜间模式）");
+  }
+  function selectTheme(dark) {
+    applyTheme(dark);
+    setStored("keyi-theme", dark ? "dark" : "light");
+  }
+
+  applyTheme(getStored("keyi-theme", "light") === "dark");
+  toggle.addEventListener("click", () => {
+    if (!entry.hidden) return;
+    const dark = !document.body.classList.contains("dark");
+    if (reducedMotion.matches || document.body.classList.contains("reading-view")) {
+      selectTheme(dark);
+      return;
+    }
+    entry.hidden = false;
+    toggle.setAttribute("aria-busy", "true");
+    setTimeout(() => selectTheme(dark), 520);
+    setTimeout(() => {
+      entry.hidden = true;
+      toggle.removeAttribute("aria-busy");
+    }, 940);
+  });
 }
 
 function initFixedWindowDrops() {
@@ -1316,8 +1405,8 @@ $("#open-manager").addEventListener("click", openManager);
 $("#close-manager").addEventListener("click", closeModals);
 $("#close-login").addEventListener("click", closeModals);
 $$('.modal-backdrop').forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); }));
-$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { authState.authenticated = false; authState.csrfToken = ""; authState.admin = null; closeModals(); renderTodos(); } });
-$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); Object.assign(authState, data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; renderTodos(); openManager(); } catch (error) { status.textContent = error.message; } });
+$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); renderTodos(); } });
+$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); setAuthState(data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; renderTodos(); openManager(); } catch (error) { status.textContent = error.message; } });
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
@@ -1352,21 +1441,62 @@ $("#image-upload").addEventListener("change", async (event) => {
   event.target.value = "";
 });
 $("#save-todo").addEventListener("click", async () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; const button = $("#save-todo"); button.disabled = true; try { const data = await apiFetch("/api/todos", { method: "POST", body: JSON.stringify({ text, dueDate: dateInput.value || toLocalISO(new Date()), done: false, sortOrder: todos.length }) }); todos.push(data.todo); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); } catch (error) { alert(error.message); } finally { button.disabled = false; } });
-$("#add-todo").addEventListener("click", () => { openManager(); $("[data-manager-tab='todo']").click(); });
+$("#add-todo").addEventListener("click", () => {
+  $("#scene-panel").close();
+  window.location.hash = "home";
+  openManager();
+  $("[data-manager-tab='todo']").click();
+});
 $("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
 $("#calendar-next").addEventListener("click", () => moveCalendar(1));
 $("#calendar-today").addEventListener("click", resetCalendarToCurrentMonth);
+$("#calendar-grid").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-calendar-memory]");
+  if (!button) return;
+  calendarMemoryDate = calendarMemoryDate === button.dataset.calendarMemory ? "" : button.dataset.calendarMemory;
+  $$("[data-calendar-memory]").forEach((item) => item.setAttribute("aria-expanded", item.dataset.calendarMemory === calendarMemoryDate));
+  renderCalendarPostcard();
+});
 $$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".manager-tab").forEach((item) => item.classList.toggle("active", item === tab)); $$(".manager-view").forEach((view) => view.classList.toggle("active", view.id === `manager-${tab.dataset.managerTab}`)); }));
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());
-refreshAuth().finally(() => loadContent()); loadSteamGames(); updatePreview(); initTheme(); initWeather(); renderIcons(); initWindowRain();
-setInterval(() => {
+if (location.protocol === "file:") loadContent();
+else refreshAuth().finally(loadContent);
+loadSteamGames(); updatePreview(); initTheme(); renderIcons(); renderRoute();
+const roomClock = $("#room-clock-time");
+const roomClockButton = $("#clock-toggle");
+const segmentLabels = "abcdefg";
+const digitSegments = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
+const clockDigits = $$(".clock-digit").map((digit) => Array.from(segmentLabels, (label) => {
+  const segment = document.createElement("i");
+  segment.className = `segment-${label}`;
+  digit.append(segment);
+  return segment;
+}));
+
+function updateHomeTime() {
   const now = new Date();
-  $("#footer-clock").textContent = now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-  const monthKey = `${now.getFullYear()}-${now.getMonth()}`;
-  if (monthKey !== observedMonth) {
-    observedMonth = monthKey;
-    if (calendarTracksCurrentMonth) resetCalendarToCurrentMonth();
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  const time = `${hours}:${minutes}`;
+  if (roomClock.dateTime !== time) {
+    roomClock.dateTime = time;
+    roomClock.setAttribute("aria-label", `当前时间 ${time}`);
+    roomClockButton.setAttribute("aria-label", `查看时钟，当前时间 ${time}`);
+    const digits = hours + minutes;
+    clockDigits.forEach((segments, index) => segments.forEach((segment, position) => {
+      segment.classList.toggle("on", digitSegments[digits[index]].includes(segmentLabels[position]));
+    }));
   }
-}, 1000);
+  const today = toLocalISO(now);
+  if (today !== observedDate) {
+    const monthChanged = today.slice(0, 7) !== observedDate.slice(0, 7);
+    observedDate = today;
+    renderWeeklyStatus(now);
+    if (monthChanged && calendarTracksCurrentMonth) resetCalendarToCurrentMonth();
+    else renderCalendar();
+  }
+}
+updateHomeTime();
+setInterval(updateHomeTime, 1000);
