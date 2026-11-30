@@ -1,5 +1,6 @@
 import express from "express";
 import { db } from "../db.js";
+import { validateWeatherSettings } from "./validation.js";
 import { requireAdmin, requireCsrf, sameOrigin } from "../auth/middleware.js";
 
 const router = express.Router();
@@ -11,10 +12,6 @@ const clearSettings = db.prepare("DELETE FROM weather_settings WHERE id = 1");
 const refreshInterval = 15 * 60 * 1000;
 const maxWeatherAge = 2 * 60 * 60 * 1000;
 let weatherCache;
-
-function validCoordinates(latitude, longitude) {
-  return Number.isFinite(latitude) && Math.abs(latitude) <= 90 && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
-}
 
 async function getOpenMeteo(baseUrl, parameters) {
   const url = new URL(baseUrl);
@@ -86,12 +83,15 @@ router.put("/settings", guard, (req, res) => {
     if (!settings) return res.status(400).json({ error: { message: "请先设置天气地点" } });
     ({ latitude, longitude } = settings);
   }
-  if (!validCoordinates(latitude, longitude)) {
-    return res.status(400).json({ error: { message: "定位数据有误，请重新定位" } });
+  let settings;
+  try {
+    settings = validateWeatherSettings({ label, latitude, longitude });
+  } catch (error) {
+    return res.status(400).json({ error: { code: error.code, message: error.message } });
   }
   // Store only an approximate point. Public responses omit it entirely.
-  saveSettings.run(label.trim(), Number(latitude.toFixed(1)), Number(longitude.toFixed(1)));
-  res.json({ location: label.trim() });
+  saveSettings.run(settings.label, settings.latitude, settings.longitude);
+  res.json({ location: settings.label });
 });
 
 router.delete("/settings", guard, (_req, res) => {

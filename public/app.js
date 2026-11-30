@@ -381,7 +381,8 @@ function normalizeMediaKey(value) {
 function mediaLookup(media, value) {
   const key = normalizeMediaKey(value);
   const basename = key.split("/").pop();
-  return media[key] || media[key.toLowerCase()] || media[basename] || media[basename.toLowerCase()];
+  return [key, key.toLowerCase(), basename, basename.toLowerCase()]
+    .filter((name) => Object.hasOwn(media, name)).map((name) => media[name]).find((url) => typeof url === "string");
 }
 
 function resolveMarkdownMedia(markdown, media = {}) {
@@ -417,13 +418,19 @@ function mediaMarkdownToHtml(markdown, media = {}) {
 }
 
 function markdownToHtml(markdown, media = {}) {
-  markdown = mediaMarkdownToHtml(markdown, media);
   if (!markdown.trim()) return "<p class=\"empty-state\">开始写下第一行文字吧。</p>";
-  if (window.marked) {
-    const html = window.marked.parse(normalizeMarkdownLinkSyntax(markdown), { breaks: true, gfm: true, headerIds: true });
-    return window.DOMPurify ? window.DOMPurify.sanitize(html) : html;
+  const { marked, DOMPurify } = window;
+  if (marked?.parse && DOMPurify?.isSupported && typeof DOMPurify.sanitize === "function") {
+    try {
+      const source = normalizeMarkdownLinkSyntax(mediaMarkdownToHtml(markdown, media));
+      const html = marked.parse(source, { breaks: true, gfm: true, async: false });
+      return DOMPurify.sanitize(html, {
+        USE_PROFILES: { html: true }, SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false,
+        FORBID_TAGS: ["form", "style"], FORBID_ATTR: ["style", "autofocus"]
+      });
+    } catch { /* Fall back to escaped source if either local library cannot render. */ }
   }
-  return `<p>${markdown.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>")}</p>`;
+  return `<p>${escapeText(markdown).replaceAll("\n", "<br>")}</p>`;
 }
 
 function slugifyHeading(text) {
@@ -459,7 +466,8 @@ function renderMath(container) {
       { left: "\\(", right: "\\)", display: false },
       { left: "$", right: "$", display: false }
     ],
-    throwOnError: false
+    throwOnError: false,
+    trust: false
   });
 }
 
@@ -467,7 +475,9 @@ function enhanceObsidianCallouts(container) {
   container.querySelectorAll("blockquote").forEach((blockquote) => {
     const firstParagraph = blockquote.firstElementChild;
     if (!firstParagraph || firstParagraph.tagName !== "P") return;
-    const marker = firstParagraph.innerHTML.match(/^\s*\[!([a-z]+(?:-[a-z]+)*)\]([+-])?(?:\s+([^<\n]+))?(?:<br\s*\/?>)?/i);
+    const markerText = firstParagraph.firstChild;
+    if (markerText?.nodeType !== Node.TEXT_NODE) return;
+    const marker = markerText.textContent.match(/^\s*\[!([a-z]+(?:-[a-z]+)*)\]([+-])?(?:[^\S\n]+([^\n]+))?/i);
     if (!marker) return;
 
     const [, rawType, foldState, customTitle] = marker;
@@ -488,9 +498,13 @@ function enhanceObsidianCallouts(container) {
     titleText.textContent = customTitle?.trim() || config.label;
     title.append(icon, titleText);
 
-    const remainingHtml = firstParagraph.innerHTML.slice(marker[0].length).trim();
-    if (remainingHtml) firstParagraph.innerHTML = remainingHtml;
-    else firstParagraph.remove();
+    markerText.textContent = markerText.textContent.slice(marker[0].length).trimStart();
+    if (!markerText.textContent) {
+      const next = markerText.nextSibling;
+      if (next?.nodeName === "BR") next.remove();
+      markerText.remove();
+    }
+    if (!firstParagraph.textContent.trim() && !firstParagraph.children.length) firstParagraph.remove();
 
     const content = document.createElement("div");
     content.className = "callout-content";
@@ -586,7 +600,7 @@ function renderPosts() {
     return;
   }
   const latestPosts = getAllPosts().filter((post) => post.id !== "featured").slice(0, 3);
-  $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${post.id}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${encodeURIComponent(post.id)}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
@@ -598,13 +612,17 @@ function renderArchive() {
   }
   const allPosts = getAllPosts();
   $("#archive-count").textContent = `${allPosts.length} 篇记录`;
-  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${post.publishedOn}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${post.id}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${post.id}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${encodeURIComponent(post.id)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${encodeURIComponent(post.id)}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
 function renderGames(games = defaultGames) {
-  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="eager" fetchpriority="high" data-fallback="${escapeAttribute(game.imageFallback || "")}" data-appid="${escapeAttribute(game.appid || "")}" onerror="retrySteamCover(this)" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="eager" fetchpriority="high" data-fallback="${escapeAttribute(game.imageFallback || "")}" data-appid="${escapeAttribute(game.appid || "")}" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
 }
+
+$("#games-list").addEventListener("error", (event) => {
+  if (event.target instanceof HTMLImageElement) retrySteamCover(event.target);
+}, true);
 
 async function retrySteamCover(image) {
   if (image.dataset.fallback && !image.dataset.fallbackTried) {
@@ -693,8 +711,8 @@ function renderTodos() {
   const percentage = todos.length ? Math.round(completed / todos.length * 100) : 0;
   $("#todo-progress-value").textContent = `${percentage}%`;
   $("#todo-progress-bar").style.width = `${percentage}%`;
-  $("#todo-list").innerHTML = todosError ? contentNotice(todosError) : todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${todo.id}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
-  $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${todo.id}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
+  $("#todo-list").innerHTML = todosError ? contentNotice(todosError) : todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${escapeAttribute(todo.id)}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
+  $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${escapeAttribute(todo.id)}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
   $$('[data-todo-id]').forEach((input) => input.addEventListener("change", async () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (!item) return; input.disabled = true; try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: input.checked, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); renderTodos(); } }));
   $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", async () => { const item = todos.find((todo) => String(todo.id) === button.dataset.deleteTodo); if (!item || !window.confirm(`确定删除清单“${item.text}”吗？`)) return; try { await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "DELETE", body: JSON.stringify({ version: item.version }) }); todos = todos.filter((todo) => String(todo.id) !== String(item.id)); renderTodos(); } catch (error) { alert(error.message); } }));
   renderCalendar();
@@ -734,7 +752,7 @@ function renderCalendar() {
     const dayTodos = todos.filter((todo) => todo.dueDate === isoDate);
     const dayEvents = calendarEvents.filter((event) => event.date === isoDate);
     const scheduleItems = [...dayEvents.map((event) => ({ text: event.text, kind: event.kind })), ...dayTodos.map((todo) => ({ text: todo.text, todo }))];
-    const tooltipItems = scheduleItems.map((item) => item.todo ? `<button class="calendar-tooltip-todo ${item.todo.done ? "done" : ""}" data-calendar-todo-id="${item.todo.id}" title="${escapeAttribute(item.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(item.text)}</button>` : `<span class="calendar-tooltip-event ${item.kind}-event">${escapeHtml(item.text)}</span>`).join("");
+    const tooltipItems = scheduleItems.map((item) => item.todo ? `<button class="calendar-tooltip-todo ${item.todo.done ? "done" : ""}" data-calendar-todo-id="${escapeAttribute(item.todo.id)}" title="${escapeAttribute(item.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(item.text)}</button>` : `<span class="calendar-tooltip-event ${item.kind}-event">${escapeHtml(item.text)}</span>`).join("");
     const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", scheduleItems.length ? "has-schedule" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
     const dotClass = dayEvents.some((event) => event.kind === "holiday") ? "holiday-dot" : dayEvents.some((event) => event.kind === "workday") ? "workday-dot" : "";
     const memory = date.getMonth() === month && memoryDates.has(isoDate)
@@ -819,9 +837,12 @@ async function openManager() { if (!authState.authenticated) return openLogin();
 function closeModals() { $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
 
 function renderRoute() {
-  const route = decodeURIComponent(window.location.hash.slice(1));
+  const route = window.location.hash.slice(1);
   const [postRoute, query = ""] = route.split("?");
-  const postId = postRoute.startsWith("post/") ? postRoute.slice(5) : "";
+  let postId = "";
+  if (postRoute.startsWith("post/")) {
+    try { postId = decodeURIComponent(postRoute.slice(5)); } catch { /* Ignore malformed routes. */ }
+  }
   const showingArticle = Boolean(postId && getPost(postId));
   const showingArchive = route === "articles";
   document.body.classList.toggle("reading-view", showingArticle || showingArchive);

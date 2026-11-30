@@ -1,24 +1,8 @@
 import fs from "node:fs";
-import crypto from "node:crypto";
-import { db } from "../server/db.js";
-import { validatePost, validateTodo } from "../server/content/validation.js";
-const file = process.argv[2];
-const apply = process.argv.includes("--apply");
-if (!file || (!apply && !process.argv.includes("--dry-run"))) throw new Error("用法：npm run import-local -- export.json --dry-run|--apply");
-const payload = JSON.parse(fs.readFileSync(file, "utf8"));
-if (payload.schemaVersion !== 1 || !Array.isArray(payload.posts) || !Array.isArray(payload.todos)) throw new Error("不支持的内容快照格式");
-const normalized = { schemaVersion: 1, posts: payload.posts.map((post, index) => { const { id: _id, date: _date, ...fields } = post; return validatePost({ ...fields, publishedOn: post.publishedOn || String(post.date || "").replaceAll(".", "-"), featured: Boolean(post.featured), sortOrder: post.sortOrder ?? index, media: post.media || {}, status: post.status || "published" }); }), todos: payload.todos.map((todo, index) => { const { id: _id, due: _due, ...fields } = todo; return validateTodo({ ...fields, dueDate: todo.dueDate || todo.due, sortOrder: todo.sortOrder ?? index }); }) };
-const ids = (items, name) => { const seen = new Set(); items.forEach((item, index) => { const id = String(payload[name][index].id); if (!id || seen.has(id)) throw new Error(`${name} 存在重复或缺失 ID`); seen.add(id); item.id = id; }); };
-ids(normalized.posts, "posts"); ids(normalized.todos, "todos");
-const digest = crypto.createHash("sha256").update(JSON.stringify({ ...normalized, posts: normalized.posts.map(({ id, ...item }) => ({ id, ...item })), todos: normalized.todos })).digest("hex");
-const existing = db.prepare("SELECT 1 FROM content_imports WHERE source_sha256=?").get(digest);
-console.log(JSON.stringify({ dryRun: !apply, sha256: digest, posts: normalized.posts.length, todos: normalized.todos.length, alreadyImported: Boolean(existing) }, null, 2));
-if (!apply || existing) process.exit(0);
-if (db.prepare("SELECT 1 FROM posts LIMIT 1").get() || db.prepare("SELECT 1 FROM todos LIMIT 1").get()) throw new Error("内容表已有数据，迁移脚本默认拒绝覆盖");
-const timestamp = new Date().toISOString();
-db.transaction(() => {
-  for (const post of normalized.posts) db.prepare("INSERT INTO posts (id,title,excerpt,body,published_on,status,is_featured,sort_order,media_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(post.id,post.title,post.excerpt,post.body,post.publishedOn,post.status,post.featured?1:0,post.sortOrder,JSON.stringify(post.media),timestamp,timestamp);
-  for (const todo of normalized.todos) db.prepare("INSERT INTO todos (id,text,due_date,done,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?)").run(todo.id,todo.text,todo.dueDate,todo.done?1:0,todo.sortOrder,timestamp,timestamp);
-  db.prepare("INSERT INTO content_imports (source_sha256,schema_version,post_count,todo_count,imported_at) VALUES (?,?,?,?,?)").run(digest,1,normalized.posts.length,normalized.todos.length,timestamp);
-})();
-console.log("内容已导入数据库。");
+import { importContent } from "../server/content/snapshot.js";
+
+const [file, operation] = process.argv.slice(2);
+if (!file || !["--dry-run", "--apply"].includes(operation)) throw new Error("用法：npm run import-local -- export.json --dry-run|--apply");
+const snapshot = JSON.parse(fs.readFileSync(file, "utf8"));
+const result = await importContent(snapshot, { dryRun: operation === "--dry-run" });
+console.log(JSON.stringify(result, null, 2));

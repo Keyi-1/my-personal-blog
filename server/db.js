@@ -50,6 +50,9 @@ const migrations = [
       latitude REAL NOT NULL,
       longitude REAL NOT NULL
     );
+  `],
+  [6, `
+    ALTER TABLE room_album_photos ADD COLUMN normalized INTEGER NOT NULL DEFAULT 0 CHECK (normalized IN (0, 1));
   `]
 ];
 for (const [version, sql] of migrations) {

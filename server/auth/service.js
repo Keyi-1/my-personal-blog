@@ -4,6 +4,7 @@ import { db } from "../db.js";
 import { config } from "../config.js";
 
 const hashToken = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const validToken = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 const now = () => new Date();
 
 export async function verifyCredentials(username, password) {
@@ -23,7 +24,7 @@ export function createSession(adminId) {
 }
 
 export function getSession(token) {
-  if (!token) return null;
+  if (!validToken(token)) return null;
   const session = db.prepare("SELECT s.*, a.username FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = ?").get(hashToken(token));
   if (!session || new Date(session.expires_at) <= now()) {
     if (session) db.prepare("DELETE FROM sessions WHERE id = ?").run(session.id);
@@ -34,7 +35,8 @@ export function getSession(token) {
   return session;
 }
 
-export const csrfMatches = (session, token) => Boolean(session && token && hashToken(token) === session.csrf_hash);
+export const csrfMatches = (session, token) => Boolean(/^[a-f0-9]{64}$/.test(session?.csrf_hash) && validToken(token) &&
+  crypto.timingSafeEqual(Buffer.from(hashToken(token), "hex"), Buffer.from(session.csrf_hash, "hex")));
 export function rotateCsrf(sessionId) {
   const csrfToken = crypto.randomBytes(32).toString("base64url");
   db.prepare("UPDATE sessions SET csrf_hash = ? WHERE id = ?").run(hashToken(csrfToken), sessionId);

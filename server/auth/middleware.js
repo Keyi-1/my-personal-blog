@@ -6,6 +6,7 @@ export function currentSession(req, _res, next) {
 }
 
 export function requireAdmin(req, res, next) {
+  res.set("Cache-Control", "no-store");
   if (!req.session) return res.status(401).json({ error: { code: "UNAUTHENTICATED", message: "请先登录" } });
   next();
 }
@@ -17,6 +18,6 @@ export function requireCsrf(req, res, next) {
 
 export function sameOrigin(req, res, next) {
   const origin = req.get("Origin");
-  if (origin && origin !== `${req.protocol}://${req.get("host")}`) return res.status(403).json({ error: { code: "ORIGIN_INVALID", message: "请求来源不受信任" } });
+  if ((origin && origin !== `${req.protocol}://${req.get("host")}`) || req.get("Sec-Fetch-Site") === "cross-site") return res.status(403).json({ error: { code: "ORIGIN_INVALID", message: "请求来源不受信任" } });
   next();
 }

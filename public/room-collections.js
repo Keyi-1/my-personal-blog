@@ -3,6 +3,7 @@
     if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       throw new Error("请选择 JPG、PNG 或 WebP 照片。");
     }
+    if (file.size > 20 * 1024 * 1024) throw new Error("原始照片不能超过 20 MB。");
     const bitmap = await createImageBitmap(file).catch(() => { throw new Error("无法读取这张照片，请换一张再试。"); });
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));

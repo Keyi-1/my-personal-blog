@@ -1,5 +1,9 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const isDate = (value) => typeof value === "string" && DATE_RE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+const isDate = (value) => {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 const text = (value, max, field) => { if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error(`${field} 格式不正确`); return value.trim(); };
 
 export function validatePost(input, partial = false) {
@@ -36,3 +40,21 @@ export function validateTodo(input) {
 }
 
 export const validationError = (message) => Object.assign(new Error(message), { code: "VALIDATION_ERROR", status: 400 });
+
+export function validateRoomTitles(titles) {
+  if (!Array.isArray(titles) || titles.length > 100 ||
+      titles.some((title) => typeof title !== "string" || !title.trim() || title.length > 120 || /[\r\n]/.test(title))) {
+    throw validationError("清单最多可保存 100 个标题，每个标题最多 120 个字符");
+  }
+  return titles.map((title) => title.trim());
+}
+
+export function validateWeatherSettings({ label, latitude, longitude }) {
+  if (typeof label !== "string" || !label.trim() || label.trim().length > 60) {
+    throw validationError("请填写 60 个字符以内的公开地点名称");
+  }
+  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+    throw validationError("定位数据有误，请重新定位");
+  }
+  return { label: label.trim(), latitude: Number(latitude.toFixed(1)), longitude: Number(longitude.toFixed(1)) };
+}
