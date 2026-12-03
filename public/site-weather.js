@@ -1,4 +1,9 @@
 (() => {
+  const room = $("#home");
+  const previewWeather = new URLSearchParams(location.search).get("room-weather");
+  const preview = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
+    ["clear", "cloudy", "rain"].includes(previewWeather) ? previewWeather : null;
+  room.dataset.weather = preview || "clear";
   const locationValue = $("#location-value");
   const locationNote = $("#location-note");
   const weatherValue = $("#weather-value");
@@ -13,7 +18,14 @@
   };
   let weatherLoading = false;
 
+  function weatherScene(code) {
+    if (!Number.isInteger(code) || code < 2) return "clear";
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99)) return "rain";
+    return "cloudy";
+  }
+
   function renderWeather({ location, current, stale = false }, message = "") {
+    if (!preview && (current || (!location && !message))) room.dataset.weather = weatherScene(current?.code);
     locationValue.textContent = location || (message ? "暂不可用" : "尚未设置");
     locationNote.textContent = current ? `风速 ${Math.round(current.windSpeed)} km/h` : "";
     weatherValue.textContent = current ? `${Math.round(current.temperature)}°C` : "--°";
@@ -24,7 +36,7 @@
   }
 
   async function refreshWeather() {
-    if (location.hash !== "#status" || weatherLoading || document.hidden) return;
+    if ((room.hidden && location.hash !== "#status") || weatherLoading || document.hidden) return;
     if (location.protocol === "file:") {
       renderWeather({}, "启动网站服务后可查看");
       return;

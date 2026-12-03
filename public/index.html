@@ -71,7 +71,20 @@
     </header>
 
     <main id="home" class="scene-home">
-      <div class="scene-art scene-art-day" aria-hidden="true"></div>
+      <div class="scene-art scene-art-day" aria-hidden="true">
+        <div class="room-painting">
+          <div class="room-overcast"></div>
+          <div class="room-rain-tone"></div>
+          <div class="room-window-effects">
+            <div class="room-rain">
+              <div class="room-rain-fall"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <i class="room-glass-drop"></i>
+            </div>
+            <div class="room-window-moon"></div>
+          </div>
+          <div class="room-lamp-light"></div>
+        </div>
+      </div>
       <div class="scene-art scene-art-night" id="concert" aria-hidden="true">
         <div class="concert-frame">
           <img class="concert-wide" src="assets/tsukuyomi-stage.webp" alt="" />
@@ -123,6 +136,12 @@
           <img src="assets/kaguya-omurice.webp" alt="" loading="lazy" />
           <span class="meal-sparkles" aria-hidden="true">✦ ✦</span>
         </button>
+        <div class="room-extra-cutlery" id="room-extra-cutlery" hidden>
+          <button class="room-prop" id="room-extra-spoon" type="button" aria-label="点一下新出现的勺子">
+            <img src="assets/iroha-cutlery.webp" alt="" />
+          </button>
+          <p class="room-meal-memory" id="room-meal-memory" role="status"></p>
+        </div>
       </div>
 
       <div class="scene-world" aria-label="月读的小物件">
@@ -191,7 +210,7 @@
         <div class="calendar-postcard" id="calendar-postcard" hidden></div>
         </section>
         <section class="module-block todo-block" id="todo" aria-labelledby="agenda-todo-title">
-          <div class="section-heading compact"><h2 id="agenda-todo-title">清单</h2><button class="icon-button small" id="add-todo" aria-label="添加清单项目" title="添加清单项目"><i data-lucide="plus"></i></button></div>
+          <div class="section-heading compact"><h2 id="agenda-todo-title">清单</h2><button class="icon-button small" id="add-todo" type="button" aria-label="添加清单项目" title="添加清单项目" hidden><i data-lucide="plus"></i></button></div>
           <div class="todo-progress"><div><span>本周完成度</span><strong id="todo-progress-value">0%</strong></div><div class="progress-track"><span id="todo-progress-bar"></span></div></div>
           <div id="todo-list" class="todo-list"></div>
         </section>
@@ -303,7 +322,15 @@
           <div class="manager-footer"><span id="editor-status">本地预览模式</span><div class="manager-actions"><button class="text-button" id="import-legacy-content" type="button">恢复旧版内容</button><button class="text-button" id="download-post" type="button"><i data-lucide="download"></i>下载备份</button><button class="primary-button" id="save-post" type="button"><i data-lucide="save"></i>保存文章</button></div></div>
           <section class="post-management" aria-labelledby="post-management-title"><div class="post-management-heading"><div><span class="section-kicker">POSTS</span><h3 id="post-management-title">文章管理</h3></div><span class="post-management-note">编辑或删除已保存文章</span></div><div id="manager-post-list" class="manager-post-list"></div></section>
         </div>
-        <div class="manager-view" id="manager-todo"><div class="todo-form"><input id="todo-input" placeholder="添加一个公开目标" /><input id="todo-date" type="date" aria-label="截止日期" /><button class="primary-button" id="save-todo"><i data-lucide="plus"></i>添加</button></div><div id="manager-todo-list" class="manager-todo-list"></div></div>
+        <div class="manager-view" id="manager-todo">
+          <form class="todo-form" id="todo-form">
+            <input id="todo-input" aria-label="待办内容" placeholder="添加一个公开目标" maxlength="300" required />
+            <input id="todo-date" type="date" aria-label="截止日期" />
+            <button class="primary-button" id="save-todo" type="submit">添加</button>
+            <button class="text-button" id="cancel-todo-edit" type="button" hidden>取消编辑</button>
+          </form>
+          <div id="manager-todo-list" class="manager-todo-list"></div>
+        </div>
         <div class="manager-view" id="manager-weather">
           <form id="weather-settings-form" class="weather-settings-form">
             <label>访客看到的地点名称（选填）<input id="weather-location-label" type="text" maxlength="60" placeholder="站主所在地" /></label>

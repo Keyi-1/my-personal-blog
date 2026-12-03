@@ -97,22 +97,41 @@
       noteToggle.setAttribute("aria-expanded", !note.hidden);
     });
 
+    const room = document.querySelector("#home");
     const lamp = document.querySelector("#room-lamp");
     const signal = document.querySelector("#room-signal");
+    let moonSeen = false;
     let signalTimer;
-    lamp.addEventListener("click", () => {
-      const lit = lamp.getAttribute("aria-pressed") === "false";
+
+    function setLamp(lit) {
       lamp.setAttribute("aria-pressed", lit);
+      room.toggleAttribute("data-lamp-lit", lit);
       signal.textContent = lit ? "检测到月球来客" : "";
       clearTimeout(signalTimer);
       if (lit) signalTimer = setTimeout(() => { signal.textContent = ""; }, 3200);
+      if (lit && !moonSeen) {
+        moonSeen = true;
+        room.setAttribute("data-moon-reflection", "");
+      } else if (!lit) {
+        room.removeAttribute("data-moon-reflection");
+      }
+    }
+
+    lamp.addEventListener("click", () => setLamp(lamp.getAttribute("aria-pressed") === "false"));
+    const roomObserver = new MutationObserver(() => {
+      if (!room.hidden && !document.body.classList.contains("dark")) return;
+      moonSeen = false;
+      setLamp(false);
     });
+    roomObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    roomObserver.observe(room, { attributes: true, attributeFilter: ["hidden"] });
 
     const washer = document.querySelector("#room-washer");
     const washerButton = document.querySelector("#washer-toggle");
     const washerStatus = document.querySelector("#washer-status");
     const washerPoses = [...washer.querySelectorAll(".washer-rise img")];
     let lastWasherPose;
+    let mealOpenedWasher = false;
     function setWasherOpen(opening) {
       if (opening === washer.classList.contains("washer-open")) return;
       if (opening) {
@@ -128,25 +147,48 @@
       washerStatus.textContent = opening ? lastWasherPose.dataset.reveal : "";
     }
     washerButton.addEventListener("click", () => {
+      mealOpenedWasher = false;
       setWasherOpen(!washer.classList.contains("washer-open"));
     });
 
     const fan = document.querySelector("#room-fan");
     const meal = document.querySelector("#room-meal");
+    const extraCutlery = document.querySelector("#room-extra-cutlery");
+    const extraSpoon = document.querySelector("#room-extra-spoon");
+    const mealMemory = document.querySelector("#room-meal-memory");
     let mealTimer;
+    let memoryTimer;
     fan.setAttribute("aria-pressed", !reducedMotion.matches);
     fan.addEventListener("click", () => {
       fan.setAttribute("aria-pressed", fan.getAttribute("aria-pressed") === "false");
     });
     meal.addEventListener("click", () => {
       meal.classList.add("served");
-      setWasherOpen(true);
+      if (!washer.classList.contains("washer-open")) {
+        mealOpenedWasher = true;
+        setWasherOpen(true);
+      }
       washer.classList.add("meal-served");
       clearTimeout(mealTimer);
+      // Allow the lid and pose to finish opening before the one-second pause.
       mealTimer = setTimeout(() => {
         meal.classList.remove("served");
         washer.classList.remove("meal-served");
-      }, 1700);
+        const retracting = mealOpenedWasher;
+        if (retracting) {
+          mealOpenedWasher = false;
+          setWasherOpen(false);
+        }
+        if (extraCutlery.hidden) {
+          // Wait for the character to finish sinking before revealing the utensils.
+          mealTimer = setTimeout(() => { extraCutlery.hidden = false; }, retracting && !reducedMotion.matches ? 280 : 0);
+        }
+      }, reducedMotion.matches ? 1000 : 1850);
+    });
+    extraSpoon.addEventListener("click", () => {
+      mealMemory.textContent = "第一次一起吃饭";
+      clearTimeout(memoryTimer);
+      memoryTimer = setTimeout(() => { mealMemory.textContent = ""; }, 2600);
     });
 
     const doge = document.querySelector("#doge-run");

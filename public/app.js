@@ -240,6 +240,8 @@ let calendarMemoryDate = "";
 let observedDate = toLocalISO(new Date());
 let editorMedia = {};
 let editingPostId = null;
+let editingTodo = null;
+const pendingTodoChanges = new Set();
 const authState = { authenticated: false, csrfToken: "", admin: null };
 
 function setAuthState(next) {
@@ -706,15 +708,59 @@ function renderWeeklyStatus(now = new Date()) {
   summary.textContent = current.summary;
 }
 
+async function completeTodo(id, done) {
+  if (!authState.authenticated || pendingTodoChanges.has(id)) return;
+  const item = todos.find((todo) => String(todo.id) === id);
+  if (!item) return;
+  pendingTodoChanges.add(id);
+  renderTodos();
+  try {
+    const { todo } = await apiFetch(`/api/todos/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ done, version: item.version })
+    });
+    Object.assign(item, todo);
+    if (editingTodo?.id === id && editingTodo.version === item.version - 1) {
+      editingTodo.version = item.version;
+    }
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    pendingTodoChanges.delete(id);
+    renderTodos();
+  }
+}
+
+function setTodoDraft(item = null) {
+  editingTodo = item ? { id: String(item.id), version: item.version } : null;
+  $("#todo-input").value = item?.text || "";
+  $("#todo-date").value = item?.dueDate || toLocalISO(new Date());
+  $("#save-todo").textContent = item ? "保存修改" : "添加";
+  $("#cancel-todo-edit").hidden = !item;
+}
+
 function renderTodos() {
   const completed = todos.filter((todo) => todo.done).length;
   const percentage = todos.length ? Math.round(completed / todos.length * 100) : 0;
   $("#todo-progress-value").textContent = `${percentage}%`;
   $("#todo-progress-bar").style.width = `${percentage}%`;
-  $("#todo-list").innerHTML = todosError ? contentNotice(todosError) : todos.map((todo) => `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" data-todo-id="${escapeAttribute(todo.id)}" ${todo.done ? "checked" : ""} ${authState.authenticated ? "" : "disabled"} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`).join("");
-  $("#manager-todo-list").innerHTML = todos.map((todo) => `<div class="manager-todo-item"><div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div><button class="delete-button" data-delete-todo="${escapeAttribute(todo.id)}" aria-label="删除 ${escapeAttribute(todo.text)}"><i data-lucide="trash-2"></i></button></div>`).join("");
-  $$('[data-todo-id]').forEach((input) => input.addEventListener("change", async () => { const item = todos.find((todo) => String(todo.id) === input.dataset.todoId); if (!item) return; input.disabled = true; try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: input.checked, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); renderTodos(); } }));
-  $$('[data-delete-todo]').forEach((button) => button.addEventListener("click", async () => { const item = todos.find((todo) => String(todo.id) === button.dataset.deleteTodo); if (!item || !window.confirm(`确定删除清单“${item.text}”吗？`)) return; try { await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "DELETE", body: JSON.stringify({ version: item.version }) }); todos = todos.filter((todo) => String(todo.id) !== String(item.id)); renderTodos(); } catch (error) { alert(error.message); } }));
+  $("#add-todo").hidden = !authState.authenticated;
+  $("#todo-list").innerHTML = todosError ? contentNotice(todosError) : todos.map((todo) => {
+    const id = String(todo.id);
+    const control = authState.authenticated && !pendingTodoChanges.has(id) ? `data-todo-id="${escapeAttribute(id)}"` : "disabled";
+    return `<label class="todo-row ${todo.done ? "done" : ""}"><input type="checkbox" ${control} ${todo.done ? "checked" : ""} /><span>${escapeHtml(todo.text)}</span><time>${formatDueDate(todo.dueDate)}</time></label>`;
+  }).join("");
+  $("#manager-todo-list").innerHTML = authState.authenticated ? todos.map((todo) => {
+    const id = escapeAttribute(todo.id);
+    const title = escapeAttribute(todo.text);
+    return `<div class="manager-todo-item">
+      <div class="manager-todo-copy"><span>${escapeHtml(todo.text)}</span><time>截止 ${formatDueDate(todo.dueDate, true)}</time></div>
+      <div class="manager-todo-actions">
+        <button class="icon-button small" type="button" data-edit-todo="${id}" aria-label="编辑 ${title}"><i data-lucide="pencil"></i></button>
+        <button class="delete-button" type="button" data-delete-todo="${id}" aria-label="删除 ${title}"><i data-lucide="trash-2"></i></button>
+      </div>
+    </div>`;
+  }).join("") : "";
   renderCalendar();
   renderWeeklyStatus();
   renderIcons();
@@ -752,7 +798,17 @@ function renderCalendar() {
     const dayTodos = todos.filter((todo) => todo.dueDate === isoDate);
     const dayEvents = calendarEvents.filter((event) => event.date === isoDate);
     const scheduleItems = [...dayEvents.map((event) => ({ text: event.text, kind: event.kind })), ...dayTodos.map((todo) => ({ text: todo.text, todo }))];
-    const tooltipItems = scheduleItems.map((item) => item.todo ? `<button class="calendar-tooltip-todo ${item.todo.done ? "done" : ""}" data-calendar-todo-id="${escapeAttribute(item.todo.id)}" title="${escapeAttribute(item.text)}" ${authState.authenticated ? "" : "disabled"}>${escapeHtml(item.text)}</button>` : `<span class="calendar-tooltip-event ${item.kind}-event">${escapeHtml(item.text)}</span>`).join("");
+    const tooltipItems = scheduleItems.map((item) => {
+      const text = escapeHtml(item.text);
+      if (!item.todo) return `<span class="calendar-tooltip-event ${item.kind}-event">${text}</span>`;
+      const classes = `calendar-tooltip-todo ${item.todo.done ? "done" : ""}`;
+      const title = escapeAttribute(item.text);
+      const id = String(item.todo.id);
+      if (!authState.authenticated || pendingTodoChanges.has(id)) {
+        return `<span class="${classes}" title="${title}">${text}</span>`;
+      }
+      return `<button class="${classes}" type="button" data-calendar-todo-id="${escapeAttribute(id)}" title="${title}">${text}</button>`;
+    }).join("");
     const classes = ["calendar-day", date.getMonth() !== month ? "outside" : "", isoDate === today ? "today" : "", scheduleItems.length ? "has-schedule" : "", dayEvents.some((event) => event.kind === "holiday") ? "holiday-day" : "", dayEvents.some((event) => event.kind === "workday") ? "workday-day" : ""].filter(Boolean).join(" ");
     const dotClass = dayEvents.some((event) => event.kind === "holiday") ? "holiday-dot" : dayEvents.some((event) => event.kind === "workday") ? "workday-dot" : "";
     const memory = date.getMonth() === month && memoryDates.has(isoDate)
@@ -760,11 +816,6 @@ function renderCalendar() {
       : "";
     return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span>${scheduleItems.length ? `<i class="calendar-dot ${dotClass}" aria-hidden="true"></i><div class="calendar-tooltip" role="tooltip">${tooltipItems}</div>` : ""}${memory}</div>`;
   }).join("");
-  $$('[data-calendar-todo-id]').forEach((button) => button.addEventListener("click", async () => {
-    const item = todos.find((todo) => String(todo.id) === button.dataset.calendarTodoId);
-    if (!item) return;
-    try { const data = await apiFetch(`/api/todos/${encodeURIComponent(item.id)}`, { method: "PATCH", body: JSON.stringify({ done: !item.done, version: item.version }) }); Object.assign(item, data.todo); renderTodos(); } catch (error) { alert(error.message); }
-  }));
   renderCalendarPostcard();
   renderIcons();
 }
@@ -833,7 +884,15 @@ async function deletePost(id) {
   renderManagerPosts();
 }
 
-async function openManager() { if (!authState.authenticated) return openLogin(); $("#manager-modal").hidden = false; await loadAdminPosts(); renderManagerPosts(); $("#post-title-input").focus(); }
+async function openManager() {
+  if (!authState.authenticated) return openLogin();
+  $("#manager-modal").hidden = false;
+  await loadAdminPosts();
+  renderManagerPosts();
+  if (!$("#manager-modal").hidden) {
+    $($("#manager-todo").classList.contains("active") ? "#todo-input" : "#post-title-input").focus();
+  }
+}
 function closeModals() { $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
 
 function renderRoute() {
@@ -1426,8 +1485,8 @@ $("#open-manager").addEventListener("click", openManager);
 $("#close-manager").addEventListener("click", closeModals);
 $("#close-login").addEventListener("click", closeModals);
 $$('.modal-backdrop').forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); }));
-$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); renderTodos(); } });
-$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); setAuthState(data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; renderTodos(); openManager(); } catch (error) { status.textContent = error.message; } });
+$("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); } });
+$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); setAuthState(data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; openManager(); } catch (error) { status.textContent = error.message; } });
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
@@ -1461,8 +1520,79 @@ $("#image-upload").addEventListener("change", async (event) => {
   updatePreview();
   event.target.value = "";
 });
-$("#save-todo").addEventListener("click", async () => { const input = $("#todo-input"); const dateInput = $("#todo-date"); const text = input.value.trim(); if (!text) return; const button = $("#save-todo"); button.disabled = true; try { const data = await apiFetch("/api/todos", { method: "POST", body: JSON.stringify({ text, dueDate: dateInput.value || toLocalISO(new Date()), done: false, sortOrder: todos.length }) }); todos.push(data.todo); input.value = ""; dateInput.value = toLocalISO(new Date()); renderTodos(); } catch (error) { alert(error.message); } finally { button.disabled = false; } });
+document.addEventListener("keyi-auth-change", () => {
+  if (!authState.authenticated) setTodoDraft();
+  renderTodos();
+});
+$("#todo-list").addEventListener("change", (event) => {
+  const input = event.target.closest("[data-todo-id]");
+  if (input) completeTodo(input.dataset.todoId, input.checked);
+});
+$("#todo-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("#save-todo");
+  const draft = editingTodo;
+  const text = $("#todo-input").value.trim();
+  if (!authState.authenticated || button.disabled || !text || pendingTodoChanges.has(draft?.id)) return;
+
+  const dueDate = $("#todo-date").value || toLocalISO(new Date());
+  button.disabled = true;
+  if (draft) pendingTodoChanges.add(draft.id);
+  renderTodos();
+  try {
+    if (draft) {
+      const { todo } = await apiFetch(`/api/todos/${encodeURIComponent(draft.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ text, dueDate, version: draft.version })
+      });
+      todos = todos.map((item) => String(item.id) === draft.id ? todo : item);
+    } else {
+      const { todo } = await apiFetch("/api/todos", {
+        method: "POST",
+        body: JSON.stringify({ text, dueDate, done: false, sortOrder: todos.length })
+      });
+      todos.push(todo);
+    }
+    if (editingTodo === draft) setTodoDraft();
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    button.disabled = false;
+    if (draft) pendingTodoChanges.delete(draft.id);
+    renderTodos();
+  }
+});
+$("#cancel-todo-edit").addEventListener("click", () => setTodoDraft());
+$("#manager-todo-list").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-edit-todo], [data-delete-todo]");
+  if (!button || !authState.authenticated) return;
+  const id = button.dataset.editTodo || button.dataset.deleteTodo;
+  const item = todos.find((todo) => String(todo.id) === id);
+  if (!item || pendingTodoChanges.has(id)) return;
+  if (button.hasAttribute("data-edit-todo")) {
+    setTodoDraft(item);
+    $("#todo-input").focus();
+    return;
+  }
+  if (!window.confirm(`确定删除清单“${item.text}”吗？`)) return;
+  pendingTodoChanges.add(id);
+  try {
+    await apiFetch(`/api/todos/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ version: item.version })
+    });
+    todos = todos.filter((todo) => String(todo.id) !== id);
+    if (editingTodo?.id === id) setTodoDraft();
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    pendingTodoChanges.delete(id);
+    renderTodos();
+  }
+});
 $("#add-todo").addEventListener("click", () => {
+  if (!authState.authenticated) return;
+  setTodoDraft();
   $("#scene-panel").close();
   window.location.hash = "home";
   openManager();
@@ -1472,6 +1602,13 @@ $("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
 $("#calendar-next").addEventListener("click", () => moveCalendar(1));
 $("#calendar-today").addEventListener("click", resetCalendarToCurrentMonth);
 $("#calendar-grid").addEventListener("click", (event) => {
+  const todoButton = event.target.closest("[data-calendar-todo-id]");
+  if (todoButton) {
+    const id = todoButton.dataset.calendarTodoId;
+    const item = todos.find((todo) => String(todo.id) === id);
+    if (item) completeTodo(id, !item.done);
+    return;
+  }
   const button = event.target.closest("[data-calendar-memory]");
   if (!button) return;
   calendarMemoryDate = calendarMemoryDate === button.dataset.calendarMemory ? "" : button.dataset.calendarMemory;

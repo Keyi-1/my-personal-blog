@@ -172,6 +172,8 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .todo-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .todo-row:last-child { border-bottom: 0; }
 .todo-row input { appearance: none; width: 15px; height: 15px; margin: 0; border: 1px solid var(--violet); cursor: pointer; }
+.todo-row input:disabled { cursor: default; }
+#add-todo[hidden], #cancel-todo-edit[hidden] { display: none; }
 .todo-row input:checked { background: var(--violet); box-shadow: inset 0 0 0 3px var(--paper); }
 .todo-row.done span { color: var(--muted); text-decoration: line-through; }
 .todo-row time { color: var(--muted); font: 10px "DM Mono", monospace; }
@@ -195,8 +197,8 @@ h2 { margin-top: 10px; font-size: 30px; letter-spacing: -.04em; }
 .calendar-tooltip { position: absolute; z-index: 20; top: calc(100% - 1px); right: 4px; min-width: 150px; max-width: 240px; display: grid; gap: 4px; padding: 9px; color: var(--ink); background: var(--paper); border: 1px solid var(--violet); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); opacity: 0; pointer-events: none; transform: translateY(-4px); transition: opacity .15s ease, transform .15s ease; }
 .calendar-day:hover .calendar-tooltip, .calendar-day:focus-within .calendar-tooltip { opacity: 1; pointer-events: auto; transform: translateY(0); }
 .calendar-tooltip-event, .calendar-tooltip-todo { display: block; min-width: 0; padding: 3px 5px; overflow: hidden; color: var(--ink); background: color-mix(in srgb, var(--violet) 8%, var(--paper)); border: 0; border-left: 2px solid var(--violet); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
-.calendar-tooltip-todo { cursor: pointer; }
-.calendar-tooltip-todo:hover { color: var(--hot); }
+button.calendar-tooltip-todo { cursor: pointer; }
+button.calendar-tooltip-todo:hover { color: var(--hot); }
 .calendar-tooltip-todo.done { color: var(--muted); text-decoration: line-through; opacity: .65; }
 .calendar-tooltip-event.holiday-event { border-left-color: var(--hot); }
 .calendar-tooltip-event.workday-event { border-left-color: var(--yellow); }
@@ -301,6 +303,7 @@ body.dark .todo-form input[type="date"] { color-scheme: dark; }
 .manager-todo-item { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .manager-todo-copy { display: grid; gap: 4px; }
 .manager-todo-copy time { color: var(--muted); font: 10px "DM Mono", monospace; }
+.manager-todo-actions { display: flex; gap: 4px; align-items: center; }
 .delete-button { width: 30px; height: 30px; border: 0; background: transparent; color: var(--muted); }
 .delete-button:hover { color: var(--hot); }
 body:has(> .archive-page:not([hidden])) > .site-header { display: none; }
