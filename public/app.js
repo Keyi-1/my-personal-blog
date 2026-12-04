@@ -428,7 +428,7 @@ function markdownToHtml(markdown, media = {}) {
       const html = marked.parse(source, { breaks: true, gfm: true, async: false });
       return DOMPurify.sanitize(html, {
         USE_PROFILES: { html: true }, SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false,
-        FORBID_TAGS: ["form", "style"], FORBID_ATTR: ["style", "autofocus"]
+        FORBID_TAGS: ["form", "style"], FORBID_ATTR: ["style", "autofocus", "autoplay"]
       });
     } catch { /* Fall back to escaped source if either local library cannot render. */ }
   }
@@ -569,6 +569,7 @@ function enhanceCodeBlocks(container) {
 
 function renderMarkdown(container, markdown, media = {}) {
   container.innerHTML = markdownToHtml(markdown, media);
+  ArticleMusic.renderCards(container);
   enhanceMarkdownLinks(container);
   enhanceObsidianCallouts(container);
   renderMath(container);
@@ -836,15 +837,149 @@ function resetCalendarToCurrentMonth() {
   renderCalendar();
 }
 
+let readerRoute = "";
+let renderedReaderPost;
+
+const articleOutline = (() => {
+  const content = $("#article-content");
+  const outline = $("#article-outline");
+  const details = $("#article-outline-details");
+  const list = $("#article-outline-list");
+  const desktop = matchMedia("(min-width: 1280px)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let entries = [];
+  let active;
+  let bottomTarget;
+  let frame = 0;
+
+  function revealActiveLink() {
+    if (!active || !details.open) return;
+    const bounds = list.getBoundingClientRect();
+    const item = active.link.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top - 4;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom + 4;
+  }
+
+  function setActive(entry) {
+    if (entry === active) return;
+    active?.link.removeAttribute("aria-current");
+    active = entry;
+    active?.link.setAttribute("aria-current", "location");
+    revealActiveLink();
+  }
+
+  function updateActive() {
+    const line = Math.min(145, innerHeight * .23);
+    let nearest;
+    let lastInView;
+    for (const entry of entries) {
+      if (!entry.heading.getClientRects().length) continue;
+      const top = entry.heading.getBoundingClientRect().top;
+      if (top <= line) nearest = entry;
+      if (top < innerHeight) lastInView = entry;
+    }
+    const atBottom = scrollY > 0 && document.documentElement.scrollHeight - scrollY - innerHeight <= 2;
+    if (atBottom) {
+      const targetTop = bottomTarget?.heading.getBoundingClientRect().top;
+      setActive(targetTop >= 0 && targetTop < innerHeight ? bottomTarget : lastInView);
+    } else setActive(nearest);
+  }
+
+  function schedule() {
+    if (frame || !entries.length) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      updateActive();
+    });
+  }
+
+  function jump(headingId) {
+    const escaped = CSS.escape(headingId);
+    const heading = content.querySelector(`#${escaped}`) || content.querySelector(`#${CSS.escape(slugifyHeading(headingId))}`);
+    if (!heading) return;
+    let fold = heading.closest("details:not([open])");
+    while (fold) {
+      fold.open = true;
+      fold = fold.parentElement.closest("details:not([open])");
+    }
+    bottomTarget = entries.find((entry) => entry.heading === heading);
+    setActive(bottomTarget);
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
+    schedule();
+  }
+
+  function clear() {
+    entries = [];
+    active = undefined;
+    bottomTarget = undefined;
+    list.replaceChildren();
+    list.scrollTop = 0;
+    details.open = false;
+    outline.hidden = true;
+  }
+
+  function mount(id) {
+    clear();
+    const parents = [{ level: 0, list }];
+    for (const heading of content.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+      const title = heading.textContent.trim();
+      if (!title || heading.closest("blockquote, .callout")) continue;
+      const level = Number(heading.tagName[1]);
+      while (parents.at(-1).level >= level) parents.pop();
+      const parent = parents.at(-1);
+      if (!parent.list) {
+        parent.list = document.createElement("ol");
+        parent.item.append(parent.list);
+      }
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = "#post/" + encodeURIComponent(id) + "?" + new URLSearchParams({ heading: heading.id });
+      link.textContent = title;
+      link.addEventListener("click", (event) => {
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!desktop.matches) details.open = false;
+        if (link.hash === location.hash) {
+          event.preventDefault();
+          jump(heading.id);
+        }
+      });
+      item.append(link);
+      parent.list.append(item);
+      parents.push({ level, item });
+      entries.push({ heading, link });
+    }
+    outline.hidden = !entries.length;
+    details.open = desktop.matches && entries.length > 0;
+    schedule();
+  }
+
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  new ResizeObserver(schedule).observe(content);
+  desktop.addEventListener("change", () => { if (entries.length) details.open = desktop.matches; });
+  details.addEventListener("toggle", revealActiveLink);
+  return { mount, clear, jump };
+})();
+
 async function openReader(id, headingTarget = "") {
   let post = getPost(id);
   if (!post?.body) { try { post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post; postDetails.set(id, post); } catch { return; } }
-  $("#article-title").textContent = post.title;
-  $("#article-meta").textContent = `${post.publishedOn} · ${readingTimeLabel(post)}`;
-  renderMarkdown($("#article-content"), post.body, post.media || {});
+  if (readerRoute !== id) return;
+  if (renderedReaderPost !== post) {
+    renderedReaderPost = post;
+    $("#article-title").textContent = post.title;
+    $("#article-meta").textContent = `${post.publishedOn} · ${readingTimeLabel(post)}`;
+    renderMarkdown($("#article-content"), post.body, post.media || {});
+    ArticleMusic.mount(id);
+    articleOutline.mount(id);
+  }
   if (headingTarget) {
-    const targetId = slugifyHeading(headingTarget);
-    window.requestAnimationFrame(() => $("#article-content").querySelector(`#${CSS.escape(targetId)}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    const requestedRoute = window.location.hash;
+    window.requestAnimationFrame(() => {
+      if (readerRoute === id && window.location.hash === requestedRoute) articleOutline.jump(headingTarget);
+    });
   }
 }
 
@@ -893,7 +1028,7 @@ async function openManager() {
     $($("#manager-todo").classList.contains("active") ? "#todo-input" : "#post-title-input").focus();
   }
 }
-function closeModals() { $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
+function closeModals() { ArticleMusic.stopPreview(); $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
 
 function renderRoute() {
   const route = window.location.hash.slice(1);
@@ -903,6 +1038,14 @@ function renderRoute() {
     try { postId = decodeURIComponent(postRoute.slice(5)); } catch { /* Ignore malformed routes. */ }
   }
   const showingArticle = Boolean(postId && getPost(postId));
+  const nextReader = showingArticle ? postId : "";
+  if (nextReader !== readerRoute) {
+    ArticleMusic.leave();
+    articleOutline.clear();
+    readerRoute = nextReader;
+    renderedReaderPost = undefined;
+    $("#article-content").replaceChildren();
+  }
   const showingArchive = route === "articles";
   document.body.classList.toggle("reading-view", showingArticle || showingArchive);
   $("#home").hidden = showingArticle || showingArchive;
@@ -910,8 +1053,9 @@ function renderRoute() {
   $("#article-view").hidden = !showingArticle;
   $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === (showingArticle || showingArchive ? "articles" : "home")));
   if (showingArchive) renderArchive();
-  if (showingArticle) openReader(postId, new URLSearchParams(query).get("heading"));
-  if (showingArticle || showingArchive) window.scrollTo(0, 0);
+  const headingTarget = showingArticle ? new URLSearchParams(query).get("heading") : "";
+  if (showingArticle) openReader(postId, headingTarget);
+  if (showingArchive || (showingArticle && !headingTarget)) window.scrollTo(0, 0);
 }
 
 function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value, editorMedia); }

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="home-scene.css" />
     <link rel="stylesheet" href="concert.css" />
     <link rel="stylesheet" href="iroha-room.css" />
+    <link rel="stylesheet" href="article-music.css" />
   </head>
   <body>
     <dialog class="night-intro" id="night-intro" aria-label="夜路上的七彩电线杆">
@@ -47,6 +48,8 @@
       <canvas class="window-drop-overlay" id="window-drop-overlay"></canvas>
       <div class="window-fog" aria-hidden="true"></div>
       <div class="window-glass-glint"></div>
+      <div class="reader-sky"><span class="reader-sky-light"></span></div>
+      <div class="night-reader-portraits"></div>
     </div>
     <div class="ambient ambient-one" aria-hidden="true"></div>
     <div class="ambient ambient-two" aria-hidden="true"></div>
@@ -304,13 +307,66 @@
     <article class="article-page page-shell" id="article-view" hidden aria-labelledby="article-title">
       <a class="text-button article-back" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a>
       <header class="article-header">
-        <span class="section-kicker">KEYI'S NOTEBOOK</span>
         <h1 id="article-title"></h1>
         <div class="article-meta" id="article-meta"></div>
       </header>
+      <div class="article-side-panels">
+        <aside id="article-player" class="article-player" aria-label="文章音乐播放器" hidden>
+          <button id="article-player-expand" class="article-side-toggle" type="button" aria-expanded="false" aria-controls="article-player-panel">
+            <i data-lucide="music-2" aria-hidden="true"></i><span id="article-player-state">待播放</span>
+          </button>
+          <div id="article-player-panel" class="article-player-panel" hidden>
+            <div class="article-player-footer">
+              <button id="article-player-follow" type="button" aria-pressed="false">开启自动播放</button>
+              <details id="article-player-follow-queue" hidden><summary id="article-player-queue-title">队列 · 0</summary><ol id="article-player-queue"></ol></details>
+            </div>
+          </div>
+          <audio id="article-audio" preload="none"></audio>
+        </aside>
+        <nav id="article-outline" class="article-outline" aria-label="文章目录" hidden>
+          <details id="article-outline-details">
+            <summary class="article-side-toggle"><i data-lucide="list-tree" aria-hidden="true"></i>文章目录</summary>
+            <ol id="article-outline-list" class="article-outline-list"></ol>
+          </details>
+        </nav>
+      </div>
       <div id="article-content" class="article-content markdown-body"></div>
       <footer class="article-footer"><a class="text-button" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a></footer>
     </article>
+
+    <template id="article-song-console-template">
+      <div class="article-song-console">
+        <div class="article-song-main">
+          <div class="article-song-now">
+            <span class="article-song-art" aria-hidden="true"><i data-lucide="music-2"></i><img alt="" decoding="async" referrerpolicy="no-referrer" hidden /></span>
+            <div class="article-song-copy"><strong></strong><small></small></div>
+          </div>
+          <div class="article-song-timeline">
+            <input type="range" min="0" max="1" value="0" step="0.1" data-song-progress aria-label="播放进度" disabled />
+            <div class="article-song-time"><span data-song-elapsed>0:00</span><span data-song-duration>0:00</span></div>
+          </div>
+          <div class="article-song-controls">
+            <button type="button" data-song-previous aria-label="上一首" title="上一首"><i data-lucide="skip-back"></i></button>
+            <button class="article-song-play" type="button" aria-label="播放" title="播放"><i data-lucide="play"></i><i data-lucide="pause"></i></button>
+            <button type="button" data-song-next aria-label="下一首" title="下一首"><i data-lucide="skip-forward"></i></button>
+          </div>
+          <div class="article-song-volume">
+            <button type="button" data-song-mute aria-label="静音" title="静音"><i data-lucide="volume-2"></i><i data-lucide="volume-x"></i></button>
+            <input type="range" min="0" max="1" value="1" step="0.01" data-song-volume aria-label="音量" />
+          </div>
+        </div>
+        <div class="article-song-side">
+          <div class="article-song-lyrics-panel">
+            <div class="article-song-side-heading"><i data-lucide="align-left"></i>歌词</div>
+            <div class="article-song-lyrics" tabindex="0" role="region" aria-label="歌词"></div>
+          </div>
+          <div class="article-song-list-panel">
+            <div class="article-song-side-heading"><i data-lucide="list-music"></i>歌曲列表</div>
+            <ol class="article-song-list" aria-label="歌曲列表"></ol>
+          </div>
+        </div>
+      </div>
+    </template>
 
     <div class="modal-backdrop" id="manager-modal" hidden>
       <section class="manager-panel" role="dialog" aria-modal="true" aria-labelledby="manager-title">
@@ -318,7 +374,12 @@
         <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button></div>
         <div class="manager-view active" id="manager-editor">
           <div class="editor-toolbar"><label class="file-button"><i data-lucide="upload"></i>导入 Markdown + 图片<input id="markdown-upload" type="file" accept=".md,.markdown,text/markdown,image/*" multiple /></label><label class="file-button"><i data-lucide="image-plus"></i>插入图片<input id="image-upload" type="file" accept="image/*" /></label><button class="icon-button small" id="clear-editor" aria-label="清空编辑器" title="清空编辑器"><i data-lucide="eraser"></i></button></div>
-          <div class="editor-grid"><div><input class="title-input" id="post-title-input" placeholder="文章标题" /><input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" /><textarea id="markdown-input" spellcheck="false" placeholder="# 写下标题\n\n支持 Markdown、代码块、图片和数学公式。"></textarea></div><div class="preview-pane"><div class="preview-label">LIVE PREVIEW</div><article id="markdown-preview" class="markdown-body"></article></div></div>
+          <div class="editor-grid"><div><input class="title-input" id="post-title-input" placeholder="文章标题" /><input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" />
+            <div class="article-editor-body">
+              <button class="text-button" id="insert-article-song" type="button"><i data-lucide="music-2"></i>插入歌曲</button>
+              <textarea id="markdown-input" spellcheck="false" placeholder="# 写下标题\n\n支持 Markdown、代码块、图片和数学公式。"></textarea>
+            </div>
+          </div><div class="preview-pane"><div class="preview-label">LIVE PREVIEW</div><article id="markdown-preview" class="markdown-body"></article></div></div>
           <div class="manager-footer"><span id="editor-status">本地预览模式</span><div class="manager-actions"><button class="text-button" id="import-legacy-content" type="button">恢复旧版内容</button><button class="text-button" id="download-post" type="button"><i data-lucide="download"></i>下载备份</button><button class="primary-button" id="save-post" type="button"><i data-lucide="save"></i>保存文章</button></div></div>
           <section class="post-management" aria-labelledby="post-management-title"><div class="post-management-heading"><div><span class="section-kicker">POSTS</span><h3 id="post-management-title">文章管理</h3></div><span class="post-management-note">编辑或删除已保存文章</span></div><div id="manager-post-list" class="manager-post-list"></div></section>
         </div>
@@ -352,6 +413,23 @@
       </section>
     </div>
 
+    <dialog id="article-song-dialog" class="article-song-dialog" aria-labelledby="article-song-dialog-title">
+      <form id="article-song-form">
+        <h2 id="article-song-dialog-title">插入歌曲</h2>
+        <label>单曲分享链接或音频地址<input name="source" type="text" maxlength="2048" required placeholder="QQ 音乐、网易云音乐或 HTTPS 音频地址" /></label>
+        <label>同一首歌的备用音源（选填）<input name="backup" type="text" maxlength="2048" placeholder="主音源不可播放时使用" /></label>
+        <label>歌名（选填）<input name="title" maxlength="120" /></label>
+        <label>歌手（选填）<input name="artist" maxlength="120" /></label>
+        <label>封面图片（选填）<input name="cover" maxlength="2048" placeholder="HTTPS 图片地址或本站路径" /></label>
+        <label>歌词（选填）<textarea name="lyrics" maxlength="12000" rows="4" placeholder="支持歌词文本或带时间戳的 LRC"></textarea></label>
+        <p id="article-song-error" role="status"></p>
+        <div class="article-song-actions">
+          <button id="cancel-article-song" class="text-button" type="button">取消</button>
+          <button class="primary-button" type="submit">插入</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="vendor/web/lucide.min.js"></script>
     <script src="vendor/web/marked.umd.js"></script>
     <script src="vendor/web/purify.min.js"></script>
@@ -359,6 +437,7 @@
     <script src="vendor/web/katex.min.js"></script>
     <script src="vendor/web/auto-render.min.js"></script>
     <script src="vendor/raindrop-fx/index.js"></script>
+    <script src="article-music.js"></script>
     <script src="app.js"></script>
     <script src="home-scene.js"></script>
     <script src="site-weather.js"></script>

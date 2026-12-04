@@ -7,6 +7,7 @@ import { db } from "./db.js";
 import { currentSession, requireAdmin, requireCsrf, sameOrigin } from "./auth/middleware.js";
 import authRoutes from "./auth/routes.js";
 import contentRoutes from "./content/routes.js";
+import { registerArticleMusic } from "./content/article-music.js";
 import { createSteamRoutes } from "./steam/routes.js";
 import { createSteamService } from "./steam/service.js";
 
@@ -21,7 +22,8 @@ export function createApp({ steamService = createSteamService({ config }) } = {}
       defaultSrc: ["'self'"], scriptSrc: ["'self'"], scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'"], styleSrcAttr: ["'unsafe-inline'"],
       imgSrc: ["'self'", "https:", "data:", "blob:"], fontSrc: ["'self'"],
-      connectSrc: ["'self'"], frameSrc: ["https://www.youtube-nocookie.com"],
+      mediaSrc: ["'self'", "https:"],
+      connectSrc: ["'self'"], frameSrc: ["https://www.youtube-nocookie.com", "https://i.y.qq.com/n2/m/outchain/player/"],
       objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"],
       formAction: ["'self'"], reportUri: ["/api/csp-report"]
     }
@@ -40,6 +42,7 @@ export function createApp({ steamService = createSteamService({ config }) } = {}
   app.use(currentSession);
   app.use("/api/auth", authRoutes);
   app.use("/api/steam", createSteamRoutes(steamService));
+  registerArticleMusic(app);
   app.use("/api", express.json({ limit: "8mb", inflate: false }));
   app.use("/api", contentRoutes);
   app.get("/api/health", (_req, res) => res.json({ ok: true, database: db.open ? "ok" : "unavailable", steamConfigured: Boolean(config.steamApiKey) }));
