@@ -2,7 +2,8 @@ const ArticleMusic = (() => {
   const byId = (id) => document.getElementById(id);
   const providerHosts = {
     "QQ 音乐": ["y.qq.com", "i.y.qq.com", "i2.y.qq.com", "c.y.qq.com", "c6.y.qq.com"],
-    "网易云音乐": ["music.163.com", "y.music.163.com", "163cn.tv"]
+    "网易云音乐": ["music.163.com", "y.music.163.com", "163cn.tv"],
+    "Apple Music": ["music.apple.com"]
   };
   const availability = {
     unavailable: "音源暂不可播",
@@ -29,9 +30,12 @@ const ArticleMusic = (() => {
     if (provider) url.protocol = "https:";
     const fragment = new URLSearchParams(url.hash.slice(1));
     const legacyMid = fragment.get("type") === "song" ? fragment.get("mid") : null;
-    const id = provider === "QQ 音乐"
-      ? url.searchParams.get("songmid") || legacyMid || url.pathname.match(/\/(?:songDetail|song)\/([A-Za-z0-9]+)(?:\.html)?\/?$/)?.[1] || url.searchParams.get("songid")
-      : provider ? url.searchParams.get("id") || url.hash.match(/[?&]id=(\d+)/)?.[1] || url.pathname.match(/\/song\/(\d+)\/?$/)?.[1] : null;
+    let id;
+    if (provider === "QQ 音乐") {
+      id = url.searchParams.get("songmid") || legacyMid || url.pathname.match(/\/(?:songDetail|song)\/([A-Za-z0-9]+)(?:\.html)?\/?$/)?.[1] || url.searchParams.get("songid");
+    } else if (provider === "网易云音乐") {
+      id = url.searchParams.get("id") || url.hash.match(/[?&]id=(\d+)/)?.[1] || url.pathname.match(/\/song\/(\d+)\/?$/)?.[1];
+    }
     const label = typeof title === "string" ? title.trim().slice(0, 120) : "";
     const artistLabel = typeof artist === "string" ? artist.trim().slice(0, 120) : "";
     let filename = url.pathname.split("/").pop()?.replace(/\.(mp3|ogg|wav|flac|m4a|aac|opus)$/i, "");
@@ -263,52 +267,202 @@ const ArticleMusic = (() => {
     }
   }
 
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function createMusicConsole(container, playlist, { select, toggle }) {
+    const consoleView = byId("article-song-console-template").content.firstElementChild.cloneNode(true);
+    container.prepend(consoleView);
+    const controls = {
+      art: consoleView.querySelector(".article-song-art img"),
+      title: consoleView.querySelector(".article-song-copy strong"),
+      artist: consoleView.querySelector(".article-song-copy small"),
+      lyrics: consoleView.querySelector(".article-song-lyrics"),
+      list: consoleView.querySelector(".article-song-list"),
+      play: consoleView.querySelector(".article-song-play"),
+      previous: consoleView.querySelector("[data-song-previous]"),
+      next: consoleView.querySelector("[data-song-next]"),
+      progress: consoleView.querySelector("[data-song-progress]"),
+      elapsed: consoleView.querySelector("[data-song-elapsed]"),
+      duration: consoleView.querySelector("[data-song-duration]"),
+      volume: consoleView.querySelector("[data-song-volume]"),
+      mute: consoleView.querySelector("[data-song-mute]")
+    };
+    const audio = playlist.audio;
+    const shownTrack = () => playlist.current || playlist.last || songs[0];
+    let songs = [];
+    let songButtons = [];
+    let lyricsTrack;
+    let renderedLyrics;
+    let lyricTimings = [];
+    let activeLyric = -1;
+
+    function renderLyrics(track) {
+      const placeholder = track?.infoState === "loading" ? "正在载入歌词…" : "暂无歌词";
+      const text = track?.lyrics || placeholder;
+      if (lyricsTrack === track && renderedLyrics === text) return;
+      lyricsTrack = track;
+      renderedLyrics = text;
+      const lines = track?.lyrics ? parseLrc(track.lyrics) : [];
+      controls.lyrics.toggleAttribute("data-empty", !track?.lyrics);
+      if (lines.length) {
+        controls.lyrics.replaceChildren(...lines.map((line) => {
+          const row = document.createElement("span");
+          row.textContent = line.text;
+          return row;
+        }));
+      } else controls.lyrics.textContent = text;
+      lyricTimings = lines.map((line) => line.time);
+      activeLyric = -1;
+      controls.lyrics.scrollTop = 0;
+    }
+
+    function scrollToLyric(row, immediate) {
+      if (consoleView.closest("[hidden]")) return;
+      controls.lyrics.scrollTo({
+        top: row ? row.offsetTop - (controls.lyrics.clientHeight - row.offsetHeight) / 2 : 0,
+        behavior: immediate || reduceMotion.matches ? "instant" : "smooth"
+      });
+    }
+
+    function syncLyrics(elapsed, immediate) {
+      if (!lyricTimings.length) return;
+      let start = 0;
+      let end = lyricTimings.length;
+      while (start < end) {
+        const middle = Math.floor((start + end) / 2);
+        if (lyricTimings[middle] <= elapsed) start = middle + 1;
+        else end = middle;
+      }
+      const next = start - 1;
+      if (next === activeLyric && !immediate) return;
+      controls.lyrics.children[activeLyric]?.removeAttribute("aria-current");
+      const row = controls.lyrics.children[next];
+      row?.setAttribute("aria-current", "true");
+      activeLyric = next;
+      scrollToLyric(row, immediate);
+    }
+
+    function updateTime(immediate = false) {
+      const seekable = playlist.current && audio.getAttribute("src") && Number.isFinite(audio.duration) && audio.duration > 0;
+      const elapsed = seekable ? audio.currentTime : 0;
+      const duration = seekable ? audio.duration : shownTrack()?.duration;
+      controls.progress.disabled = !seekable;
+      controls.progress.max = duration || 1;
+      controls.progress.value = elapsed;
+      controls.progress.style.setProperty("--range-fill", (duration ? elapsed / duration * 100 : 0) + "%");
+      controls.elapsed.textContent = time(elapsed);
+      controls.duration.textContent = time(duration);
+      syncLyrics(seekable ? elapsed : -1, immediate);
+    }
+
+    function update() {
+      const shown = shownTrack();
+      const index = songs.indexOf(shown);
+      controls.title.textContent = shown ? trackTitle(shown) : "";
+      controls.artist.textContent = [shown?.artist || shown?.provider, shown?.status === "preview" && availability.preview].filter(Boolean).join(" · ");
+      updateArtwork(controls.art, shown);
+      updatePlayButton(controls.play, Boolean(playlist.current && !playlist.paused));
+      controls.play.disabled = !shown;
+      controls.previous.disabled = index < 1;
+      controls.next.disabled = index < 0 || index >= songs.length - 1;
+      renderLyrics(shown);
+      songButtons.forEach((button, position) => {
+        const track = songs[position];
+        const title = trackTitle(track);
+        if (button.textContent !== title) button.textContent = title;
+        button.title = title;
+        if (track === shown) button.setAttribute("aria-current", "true");
+        else button.removeAttribute("aria-current");
+      });
+      updateTime();
+    }
+
+    function setTracks(tracks) {
+      songs = tracks;
+      songButtons = [];
+      controls.list.replaceChildren(...songs.map((track) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.addEventListener("click", () => select(track));
+        item.append(button);
+        songButtons.push(button);
+        return item;
+      }));
+    }
+
+    function step(direction) {
+      const track = songs[songs.indexOf(shownTrack()) + direction];
+      if (track) select(track);
+    }
+
+    controls.play.addEventListener("click", () => {
+      if (!playlist.current && !playlist.queue.length && shownTrack()) select(shownTrack());
+      else toggle();
+    });
+    controls.previous.addEventListener("click", () => step(-1));
+    controls.next.addEventListener("click", () => step(1));
+    controls.progress.addEventListener("input", () => {
+      if (controls.progress.disabled) return;
+      audio.currentTime = Number(controls.progress.value);
+      updateTime(true);
+    });
+    controls.art.addEventListener("error", () => { controls.art.hidden = true; });
+    controls.mute.addEventListener("click", () => {
+      if (!audio.volume) audio.volume = .5;
+      else audio.muted = !audio.muted;
+    });
+    controls.volume.addEventListener("input", () => {
+      audio.volume = Number(controls.volume.value);
+      audio.muted = false;
+    });
+    function updateVolume() {
+      const muted = audio.muted || !audio.volume;
+      const label = muted ? "恢复声音" : "静音";
+      controls.volume.value = muted ? 0 : audio.volume;
+      controls.volume.style.setProperty("--range-fill", (muted ? 0 : audio.volume * 100) + "%");
+      controls.mute.dataset.muted = muted;
+      controls.mute.setAttribute("aria-label", label);
+      controls.mute.title = label;
+    }
+    audio.addEventListener("volumechange", updateVolume);
+    updateVolume();
+    ["timeupdate", "durationchange", "loadedmetadata"].forEach((event) => audio.addEventListener(event, () => updateTime()));
+    audio.addEventListener("seeked", () => updateTime(true));
+
+    return { setTracks, update, shownTrack, revealLyric: () => scrollToLyric(controls.lyrics.children[activeLyric], true) };
+  }
+
   const view = byId("article-view");
   const content = byId("article-content");
   const panel = byId("article-player");
   const panelBody = byId("article-player-panel");
   const expand = byId("article-player-expand");
   const follow = byId("article-player-follow");
-  const consoleView = byId("article-song-console-template").content.firstElementChild.cloneNode(true);
-  panelBody.prepend(consoleView);
-  const controls = {
-    art: consoleView.querySelector(".article-song-art img"),
-    title: consoleView.querySelector(".article-song-copy strong"),
-    artist: consoleView.querySelector(".article-song-copy small"),
-    lyrics: consoleView.querySelector(".article-song-lyrics"),
-    list: consoleView.querySelector(".article-song-list"),
-    play: consoleView.querySelector(".article-song-play"),
-    previous: consoleView.querySelector("[data-song-previous]"),
-    next: consoleView.querySelector("[data-song-next]"),
-    progress: consoleView.querySelector("[data-song-progress]"),
-    elapsed: consoleView.querySelector("[data-song-elapsed]"),
-    duration: consoleView.querySelector("[data-song-duration]"),
-    volume: consoleView.querySelector("[data-song-volume]"),
-    mute: consoleView.querySelector("[data-song-mute]")
-  };
   const followQueue = byId("article-player-follow-queue");
   const wideLayout = matchMedia("(min-width: 1280px)");
-  const audio = byId("article-audio");
   const previewAudio = new Audio();
   const tracksByCard = new WeakMap();
-  const reader = new Playlist(audio, updateReader);
+  const reader = new Playlist(byId("article-audio"), updateReader);
+  const readerConsole = createMusicConsole(panelBody, reader, {
+    select: selectReaderTrack,
+    toggle() {
+      closeQQPreview();
+      stopPreview();
+      reader.togglePlayback();
+    }
+  });
   const preview = new Playlist(previewAudio, () => updateCards(byId("markdown-preview"), preview));
   let observer;
   let frame = 0;
   let article = "";
   let qqPreview;
   let songs = [];
-  let songButtons = [];
-  let lyricsTrack;
-  let renderedLyrics;
-  let lyricTimings = [];
-  let activeLyric = -1;
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   function togglePanel(open) {
     panelBody.hidden = !open;
     expand.setAttribute("aria-expanded", open);
-    if (open) scrollToLyric(controls.lyrics.children[activeLyric], true);
+    if (open) readerConsole.revealLyric();
   }
 
   function updateArtwork(image, track) {
@@ -350,86 +504,10 @@ const ArticleMusic = (() => {
     return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
   }
 
-  function renderLyrics(track) {
-    const placeholder = track?.infoState === "loading" ? "正在载入歌词…" : "暂无歌词";
-    const text = track?.lyrics || placeholder;
-    if (lyricsTrack === track && renderedLyrics === text) return;
-    lyricsTrack = track;
-    renderedLyrics = text;
-    const lines = track?.lyrics ? parseLrc(track.lyrics) : [];
-    controls.lyrics.toggleAttribute("data-empty", !track?.lyrics);
-    if (lines.length) {
-      controls.lyrics.replaceChildren(...lines.map((line) => {
-        const row = document.createElement("span");
-        row.textContent = line.text;
-        return row;
-      }));
-    } else controls.lyrics.textContent = text;
-    lyricTimings = lines.map((line) => line.time);
-    activeLyric = -1;
-    controls.lyrics.scrollTop = 0;
-  }
-
-  function scrollToLyric(row, immediate) {
-    if (panelBody.hidden) return;
-    controls.lyrics.scrollTo({
-      top: row ? row.offsetTop - (controls.lyrics.clientHeight - row.offsetHeight) / 2 : 0,
-      behavior: immediate || reduceMotion.matches ? "instant" : "smooth"
-    });
-  }
-
-  function syncLyrics(elapsed, immediate) {
-    if (!lyricTimings.length) return;
-    let start = 0;
-    let end = lyricTimings.length;
-    while (start < end) {
-      const middle = Math.floor((start + end) / 2);
-      if (lyricTimings[middle] <= elapsed) start = middle + 1;
-      else end = middle;
-    }
-    const next = start - 1;
-    if (next === activeLyric && !immediate) return;
-    controls.lyrics.children[activeLyric]?.removeAttribute("aria-current");
-    const row = controls.lyrics.children[next];
-    row?.setAttribute("aria-current", "true");
-    activeLyric = next;
-    scrollToLyric(row, immediate);
-  }
-
-  function updateTime(immediate = false) {
-    const seekable = reader.current && audio.getAttribute("src") && Number.isFinite(audio.duration) && audio.duration > 0;
-    const elapsed = seekable ? audio.currentTime : 0;
-    const duration = seekable ? audio.duration : (reader.current || reader.last || songs[0])?.duration;
-    controls.progress.disabled = !seekable;
-    controls.progress.max = duration || 1;
-    controls.progress.value = elapsed;
-    controls.progress.style.setProperty("--range-fill", (duration ? elapsed / duration * 100 : 0) + "%");
-    controls.elapsed.textContent = time(elapsed);
-    controls.duration.textContent = time(duration);
-    syncLyrics(seekable ? elapsed : -1, immediate);
-  }
-
   function updateReader() {
     updateCards(content, reader);
     byId("article-player-state").textContent = reader.state;
-    const shown = reader.current || reader.last || songs[0];
-    const index = songs.indexOf(shown);
-    controls.title.textContent = shown ? trackTitle(shown) : "";
-    controls.artist.textContent = shown?.artist || shown?.provider || "";
-    updateArtwork(controls.art, shown);
-    updatePlayButton(controls.play, Boolean(reader.current && !reader.paused));
-    controls.play.disabled = !shown;
-    controls.previous.disabled = index < 1;
-    controls.next.disabled = index < 0 || index >= songs.length - 1;
-    renderLyrics(shown);
-    songButtons.forEach((button, position) => {
-      const track = songs[position];
-      const title = trackTitle(track);
-      if (button.textContent !== title) button.textContent = title;
-      button.title = title;
-      if (track === shown) button.setAttribute("aria-current", "true");
-      else button.removeAttribute("aria-current");
-    });
+    readerConsole.update();
     follow.setAttribute("aria-pressed", reader.follow);
     follow.textContent = reader.follow ? "关闭自动播放" : "开启自动播放";
     followQueue.hidden = !reader.follow && !reader.queue.length;
@@ -439,31 +517,12 @@ const ArticleMusic = (() => {
       item.textContent = trackTitle(track);
       return item;
     }));
-    updateTime();
   }
 
   function selectReaderTrack(track) {
     closeQQPreview();
     stopPreview();
     reader.select(track);
-  }
-
-  function stepTrack(direction) {
-    const track = songs[songs.indexOf(reader.current || reader.last || songs[0]) + direction];
-    if (track) selectReaderTrack(track);
-  }
-
-  function renderSongList() {
-    songButtons = [];
-    controls.list.replaceChildren(...songs.map((track) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.addEventListener("click", () => selectReaderTrack(track));
-      item.append(button);
-      songButtons.push(button);
-      return item;
-    }));
   }
 
   function qqPlayerUrl(songId) {
@@ -572,7 +631,7 @@ const ArticleMusic = (() => {
     observer?.disconnect();
     reader.reset();
     songs = [];
-    renderSongList();
+    readerConsole.setTracks(songs);
     updateReader();
     content.removeAttribute("data-reading-fade");
     panel.hidden = true;
@@ -584,7 +643,7 @@ const ArticleMusic = (() => {
     article = id;
     songs = [...new Set([...content.querySelectorAll(".article-song-card")].map((card) => tracksByCard.get(card)).filter(Boolean))];
     panel.hidden = !songs.length;
-    renderSongList();
+    readerConsole.setTracks(songs);
     togglePanel(wideLayout.matches);
     updateReader();
     loadTrackInfo(songs[0], updateReader);
@@ -616,6 +675,103 @@ const ArticleMusic = (() => {
     preview.changed();
   }
 
+  const musicRoomTracks = [
+    {
+      title: "Ex-Otogibanashi",
+      artist: "月见八千代",
+      videoId: "qbT7bBYz5YA",
+      source: "https://y.qq.com/n/ryqq/songDetail/003VRUnS4Pt7XV"
+    },
+    {
+      title: "ray 超かぐや姫！Version",
+      artist: "辉夜 & 月见八千代",
+      videoId: "356MRZ6P5h0",
+      source: "https://y.qq.com/n/ryqq/songDetail/0014t6LS3L9DYp"
+    }
+  ].map(({ source, title, artist, videoId }) => ({ ...parseTrack(source, title, artist), videoId }));
+  const musicRoom = byId("music");
+  const roomVideo = byId("concert-video");
+  const roomVideoPanel = byId("concert-player");
+  const roomVideoButton = byId("music-room-video");
+  const roomSequence = byId("music-room-sequence");
+  const roomSource = byId("music-room-source");
+  const roomState = byId("music-room-state");
+  const roomPlaylist = new Playlist(byId("music-room-audio"), updateMusicRoom);
+  const roomConsole = createMusicConsole(byId("music-room-console"), roomPlaylist, {
+    select: selectRoomTrack,
+    toggle() {
+      hideRoomVideo();
+      roomPlaylist.togglePlayback();
+    }
+  });
+
+  function updateMusicRoom() {
+    roomConsole.update();
+    const track = roomConsole.shownTrack();
+    if (track) roomSource.href = track.source;
+    roomSequence.setAttribute("aria-pressed", roomPlaylist.follow);
+    const state = roomPlaylist.state;
+    const previewPlaying = state === "正在播放" && track?.status === "preview";
+    roomState.textContent = roomVideoPanel.hidden ? (previewPlaying ? "正在试听" : state) : "官方 MV 已打开";
+  }
+
+  function hideRoomVideo() {
+    if (roomVideoPanel.hidden) return;
+    roomVideoPanel.hidden = true;
+    roomVideo.removeAttribute("src");
+    roomVideoButton.setAttribute("aria-expanded", "false");
+    roomVideoButton.textContent = "播放官方 MV";
+  }
+
+  function setRoomQueue(track) {
+    roomPlaylist.queue = roomPlaylist.follow && track ? musicRoomTracks.slice(musicRoomTracks.indexOf(track) + 1) : [];
+  }
+
+  function selectRoomTrack(track) {
+    hideRoomVideo();
+    stopPreview();
+    if (track !== roomPlaylist.current) setRoomQueue(track);
+    roomPlaylist.select(track);
+  }
+
+  function openMusicRoom() {
+    roomConsole.setTracks(musicRoomTracks);
+    updateMusicRoom();
+    loadTrackInfo(musicRoomTracks[0], updateMusicRoom);
+    window.lucide?.createIcons();
+  }
+
+  function closeMusicRoom() {
+    hideRoomVideo();
+    roomPlaylist.reset();
+    updateMusicRoom();
+  }
+
+  roomSequence.addEventListener("click", () => {
+    roomPlaylist.follow = !roomPlaylist.follow;
+    setRoomQueue(roomPlaylist.current);
+    updateMusicRoom();
+  });
+
+  roomVideoButton.addEventListener("click", () => {
+    if (!roomVideoPanel.hidden) {
+      hideRoomVideo();
+      updateMusicRoom();
+      return;
+    }
+    const track = roomConsole.shownTrack();
+    if (!track) return;
+    stopPreview();
+    roomPlaylist.pause();
+    roomVideo.title = `官方 MV · ${trackTitle(track)}`;
+    roomVideo.src = `https://www.youtube-nocookie.com/embed/${track.videoId}?autoplay=1&rel=0`;
+    byId("concert-video-link").href = `https://www.youtube.com/watch?v=${track.videoId}`;
+    roomVideoPanel.hidden = false;
+    roomVideoButton.setAttribute("aria-expanded", "true");
+    roomVideoButton.textContent = "关闭官方 MV";
+    updateMusicRoom();
+  });
+
   expand.addEventListener("click", () => togglePanel(panelBody.hidden));
   wideLayout.addEventListener("change", () => { if (article) togglePanel(wideLayout.matches); });
   follow.addEventListener("click", () => {
@@ -624,44 +780,6 @@ const ArticleMusic = (() => {
     watchCards();
     reader.advance();
   });
-  controls.play.addEventListener("click", () => {
-    if (!reader.current && !reader.queue.length && (reader.last || songs[0])) {
-      selectReaderTrack(reader.last || songs[0]);
-      return;
-    }
-    closeQQPreview();
-    stopPreview();
-    reader.togglePlayback();
-  });
-  controls.previous.addEventListener("click", () => stepTrack(-1));
-  controls.next.addEventListener("click", () => stepTrack(1));
-  controls.progress.addEventListener("input", () => {
-    if (controls.progress.disabled) return;
-    audio.currentTime = Number(controls.progress.value);
-    updateTime(true);
-  });
-  controls.art.addEventListener("error", () => { controls.art.hidden = true; });
-  controls.mute.addEventListener("click", () => {
-    if (!audio.volume) audio.volume = .5;
-    else audio.muted = !audio.muted;
-  });
-  controls.volume.addEventListener("input", () => {
-    audio.volume = Number(controls.volume.value);
-    audio.muted = false;
-  });
-  function updateVolume() {
-    const muted = audio.muted || !audio.volume;
-    const label = muted ? "恢复声音" : "静音";
-    controls.volume.value = muted ? 0 : audio.volume;
-    controls.volume.style.setProperty("--range-fill", (muted ? 0 : audio.volume * 100) + "%");
-    controls.mute.dataset.muted = muted;
-    controls.mute.setAttribute("aria-label", label);
-    controls.mute.title = label;
-  }
-  audio.addEventListener("volumechange", updateVolume);
-  updateVolume();
-  ["timeupdate", "durationchange", "loadedmetadata"].forEach((event) => audio.addEventListener(event, () => updateTime()));
-  audio.addEventListener("seeked", () => updateTime(true));
   window.addEventListener("scroll", scheduleFade, { passive: true });
   window.addEventListener("resize", scheduleFade);
   new ResizeObserver(scheduleFade).observe(content);
@@ -669,6 +787,7 @@ const ArticleMusic = (() => {
     closeQQPreview();
     if (reader.current && !reader.paused) reader.togglePlayback();
     stopPreview();
+    if (!musicRoom.hidden) closeMusicRoom();
   });
 
   const editor = byId("markdown-input");
@@ -706,5 +825,5 @@ const ArticleMusic = (() => {
     }
   });
 
-  return { renderCards, leave, mount, stopPreview };
+  return { renderCards, leave, mount, stopPreview, openMusicRoom, closeMusicRoom };
 })();

@@ -4,39 +4,14 @@
   const panelContent = document.querySelector("#scene-panel-content");
   const sections = new Map([...panel.querySelectorAll("[data-home-panel]")].map((section) => [section.id, section]));
   const music = sections.get("music");
-  const player = music.querySelector("#concert-player");
-  const video = music.querySelector("#concert-video");
-  const videoLink = music.querySelector("#concert-video-link");
-  const tracks = [...music.querySelectorAll("[data-track]")];
   let activeSection;
-  let activeTrack;
   let pressedBackdrop = false;
-
-  function stopPlayback() {
-    if (!activeTrack) return;
-    activeTrack.setAttribute("aria-pressed", "false");
-    activeTrack = undefined;
-    player.hidden = true;
-    video.removeAttribute("src");
-  }
-
-  tracks.forEach((track) => track.addEventListener("click", () => {
-    if (activeTrack === track) return;
-    if (activeTrack) activeTrack.setAttribute("aria-pressed", "false");
-    activeTrack = track;
-    const id = track.dataset.track;
-    video.title = track.querySelector("strong").textContent;
-    video.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`;
-    videoLink.href = `https://www.youtube.com/watch?v=${id}`;
-    track.setAttribute("aria-pressed", "true");
-    player.hidden = false;
-  }));
 
   function syncPanel() {
     const route = location.hash.slice(1);
     const section = sections.get(route === "todo" ? "calendar" : route);
     if (activeSection === section) return;
-    if (activeSection === music) stopPlayback();
+    if (activeSection === music) ArticleMusic.closeMusicRoom();
     if (activeSection) activeSection.hidden = true;
     activeSection = section;
     if (!section) {
@@ -48,6 +23,7 @@
     if (!panel.open) panel.showModal();
     else document.querySelector("#scene-panel-close").focus();
     panelContent.scrollTop = 0;
+    if (section === music) ArticleMusic.openMusicRoom();
   }
 
   function leavePanel() {

@@ -419,13 +419,73 @@ function mediaMarkdownToHtml(markdown, media = {}) {
   });
 }
 
+const markdownMathDelimiters = [
+  { left: "$$", right: "$$", display: true },
+  { left: "\\[", right: "\\]", display: true },
+  { left: "\\(", right: "\\)", display: false },
+  { left: "$", right: "$", display: false }
+];
+let mathMarkdownParser;
+
+function readMarkdownMath(source, displayOnly = false) {
+  const delimiter = markdownMathDelimiters.find(({ left }) => source.startsWith(left));
+  if (!delimiter || (displayOnly && !delimiter.display)) return;
+  const { left, right, display } = delimiter;
+  let braces = 0;
+  for (let end = left.length; end < source.length; end++) {
+    const character = source[end];
+    if (!display && (character === "\n" || character === "\r")) return;
+    if (braces <= 0 && source.startsWith(right, end)) {
+      if (left === "$" && source[end + 1] === "$") return;
+      if (source.slice(left.length, end).trim()) return source.slice(0, end + right.length);
+      return;
+    }
+    if (character === "\\") end++;
+    else if (character === "{") braces++;
+    else if (character === "}") braces--;
+  }
+}
+
+function createMathMarkdownParser(Marked) {
+  return new Marked({
+    extensions: [{
+      name: "markdownMathBlock",
+      level: "block",
+      tokenizer(source) {
+        const formula = readMarkdownMath(source, true);
+        if (!formula) return;
+        const spacing = source.slice(formula.length).match(/^[ \t]*(?:\r?\n|$)/);
+        if (spacing) return { type: "markdownMathBlock", raw: formula + spacing[0], formula };
+      },
+      renderer({ formula }) {
+        return `<div class="markdown-math">${escapeText(formula)}</div>\n`;
+      }
+    }, {
+      name: "markdownMathInline",
+      level: "inline",
+      start(source) {
+        return source.search(/\$|\\[[(]/);
+      },
+      tokenizer(source) {
+        const formula = readMarkdownMath(source);
+        if (formula) return { type: "markdownMathInline", raw: formula };
+      },
+      renderer({ raw }) {
+        return `<span class="markdown-math">${escapeText(raw)}</span>`;
+      }
+    }]
+  });
+}
+
 function markdownToHtml(markdown, media = {}) {
   if (!markdown.trim()) return "<p class=\"empty-state\">开始写下第一行文字吧。</p>";
   const { marked, DOMPurify } = window;
   if (marked?.parse && DOMPurify?.isSupported && typeof DOMPurify.sanitize === "function") {
     try {
       const source = normalizeMarkdownLinkSyntax(mediaMarkdownToHtml(markdown, media));
-      const html = marked.parse(source, { breaks: true, gfm: true, async: false });
+      // Keep TeX together through Markdown parsing so KaTeX receives its original characters.
+      if (!mathMarkdownParser && marked.Marked) mathMarkdownParser = createMathMarkdownParser(marked.Marked);
+      const html = (mathMarkdownParser || marked).parse(source, { breaks: true, gfm: true, async: false });
       return DOMPurify.sanitize(html, {
         USE_PROFILES: { html: true }, SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false,
         FORBID_TAGS: ["form", "style"], FORBID_ATTR: ["style", "autofocus", "autoplay"]
@@ -463,11 +523,7 @@ function enhanceMarkdownLinks(container) {
 function renderMath(container) {
   if (!window.renderMathInElement) return;
   window.renderMathInElement(container, {
-    delimiters: [
-      { left: "$$", right: "$$", display: true },
-      { left: "\\(", right: "\\)", display: false },
-      { left: "$", right: "$", display: false }
-    ],
+    delimiters: markdownMathDelimiters,
     throwOnError: false,
     trust: false
   });
@@ -1759,7 +1815,54 @@ $("#calendar-grid").addEventListener("click", (event) => {
   $$("[data-calendar-memory]").forEach((item) => item.setAttribute("aria-expanded", item.dataset.calendarMemory === calendarMemoryDate));
   renderCalendarPostcard();
 });
-$$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => { $$(".manager-tab").forEach((item) => item.classList.toggle("active", item === tab)); $$(".manager-view").forEach((view) => view.classList.toggle("active", view.id === `manager-${tab.dataset.managerTab}`)); }));
+const qqMusicPanel = $("#manager-music");
+const qqMusicStatus = $("#qq-music-connection");
+const qqMusicQr = $("#qq-music-qr");
+const qqMusicScan = $("#qq-music-scan");
+let qqMusicPoll;
+let qqMusicChecking = false;
+
+async function checkQQMusic(startScan = false) {
+  clearTimeout(qqMusicPoll);
+  if (!authState.authenticated || $("#manager-modal").hidden || !qqMusicPanel.classList.contains("active") || qqMusicChecking) return;
+  qqMusicChecking = true;
+  qqMusicScan.disabled = true;
+  if (startScan) qqMusicStatus.textContent = "正在生成二维码…";
+  try {
+    const { state, image } = startScan
+      ? await apiFetch("/api/admin/qq-music/scan", { method: "POST" })
+      : await apiFetch("/api/admin/qq-music");
+    if (!authState.authenticated || $("#manager-modal").hidden) return;
+    const labels = {
+      idle: "未连接", checking: "正在检查连接…", connected: "已连接", expired: "已过期",
+      waiting: "请用手机 QQ 音乐扫码", scanned: "请在手机上确认",
+      offline: "本地取源服务未连接", error: "连接失败，请重新扫码"
+    };
+    qqMusicStatus.textContent = labels[state] || labels.error;
+    qqMusicQr.hidden = !image;
+    if (image) qqMusicQr.src = image;
+    else qqMusicQr.removeAttribute("src");
+    if (["waiting", "scanned", "checking"].includes(state)) qqMusicPoll = setTimeout(checkQQMusic, 1800);
+  } catch {
+    qqMusicStatus.textContent = "无法读取连接状态";
+  } finally {
+    qqMusicChecking = false;
+    qqMusicScan.disabled = false;
+  }
+}
+
+qqMusicScan.addEventListener("click", () => checkQQMusic(true));
+document.addEventListener("keyi-auth-change", () => {
+  if (authState.authenticated) return;
+  clearTimeout(qqMusicPoll);
+  qqMusicQr.hidden = true;
+  qqMusicQr.removeAttribute("src");
+});
+$$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => {
+  $$(".manager-tab").forEach((item) => item.classList.toggle("active", item === tab));
+  $$(".manager-view").forEach((view) => view.classList.toggle("active", view.id === `manager-${tab.dataset.managerTab}`));
+  if (tab.dataset.managerTab === "music") checkQQMusic();
+}));
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());

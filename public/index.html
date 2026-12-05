@@ -219,12 +219,21 @@
         </section>
       </section>
 
-      <section class="module-block" id="music" data-home-panel="曲目" aria-labelledby="music-title" hidden>
-        <div class="section-heading compact"><div><h2 id="music-title">演出曲目</h2></div><a class="section-link" href="https://www.cho-kaguyahime.com/music/streaming.html" target="_blank" rel="noreferrer">官方歌单</a></div>
-        <ul class="moon-tracks">
-          <li><button type="button" data-track="qbT7bBYz5YA" aria-pressed="false"><span class="track-play" aria-hidden="true">▶</span><span><strong>Ex-Otogibanashi</strong><small>月见八千代 · 主题曲</small></span><span class="track-wave" aria-hidden="true"></span></button></li>
-          <li><button type="button" data-track="356MRZ6P5h0" aria-pressed="false"><span class="track-play" aria-hidden="true">▶</span><span><strong>ray 超かぐや姫！Version</strong><small>辉夜 &amp; 月见八千代 · 片尾曲</small></span><span class="track-wave" aria-hidden="true"></span></button></li>
-        </ul>
+      <section id="music" data-home-panel="音乐" aria-labelledby="music-title" hidden>
+        <div class="music-room-heading">
+          <h2 id="music-title">演出曲目</h2>
+          <a class="section-link" href="https://www.cho-kaguyahime.com/music/streaming.html" target="_blank" rel="noreferrer">官方歌单</a>
+        </div>
+        <div class="music-room-player">
+          <audio id="music-room-audio" preload="none"></audio>
+          <div id="music-room-console"></div>
+          <div class="article-player-footer music-room-footer">
+            <button id="music-room-sequence" type="button" aria-pressed="false">顺序播放</button>
+            <button id="music-room-video" type="button" aria-expanded="false" aria-controls="concert-player">播放官方 MV</button>
+            <a id="music-room-source" target="_blank" rel="noreferrer">在 QQ 音乐中打开</a>
+            <span id="music-room-state" role="status">待播放</span>
+          </div>
+        </div>
         <div class="concert-player" id="concert-player" hidden>
           <iframe id="concert-video" title="官方音乐录影带" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
           <a class="section-link" id="concert-video-link" target="_blank" rel="noreferrer">在 YouTube 打开官方 MV</a>
@@ -312,12 +321,14 @@
       </header>
       <div class="article-side-panels">
         <aside id="article-player" class="article-player" aria-label="文章音乐播放器" hidden>
-          <button id="article-player-expand" class="article-side-toggle" type="button" aria-expanded="false" aria-controls="article-player-panel">
-            <i data-lucide="music-2" aria-hidden="true"></i><span id="article-player-state">待播放</span>
-          </button>
+          <div class="article-player-header">
+            <button id="article-player-expand" class="article-side-toggle" type="button" aria-expanded="false" aria-controls="article-player-panel">
+              <i data-lucide="music-2" aria-hidden="true"></i><span id="article-player-state">待播放</span>
+            </button>
+            <button id="article-player-follow" type="button" aria-pressed="false">开启自动播放</button>
+          </div>
           <div id="article-player-panel" class="article-player-panel" hidden>
             <div class="article-player-footer">
-              <button id="article-player-follow" type="button" aria-pressed="false">开启自动播放</button>
               <details id="article-player-follow-queue" hidden><summary id="article-player-queue-title">队列 · 0</summary><ol id="article-player-queue"></ol></details>
             </div>
           </div>
@@ -371,7 +382,7 @@
     <div class="modal-backdrop" id="manager-modal" hidden>
       <section class="manager-panel" role="dialog" aria-modal="true" aria-labelledby="manager-title">
         <div class="manager-header"><div><span class="section-kicker">PRIVATE CONTROL ROOM</span><h2 id="manager-title">管理台</h2><small id="manager-identity"></small></div><div class="manager-header-actions"><button class="text-button" id="logout-button" type="button">退出</button><button class="icon-button" id="close-manager" aria-label="关闭管理台"><i data-lucide="x"></i></button></div></div>
-        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button></div>
+        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button><button class="manager-tab" data-manager-tab="music">QQ 音乐</button></div>
         <div class="manager-view active" id="manager-editor">
           <div class="editor-toolbar"><label class="file-button"><i data-lucide="upload"></i>导入 Markdown + 图片<input id="markdown-upload" type="file" accept=".md,.markdown,text/markdown,image/*" multiple /></label><label class="file-button"><i data-lucide="image-plus"></i>插入图片<input id="image-upload" type="file" accept="image/*" /></label><button class="icon-button small" id="clear-editor" aria-label="清空编辑器" title="清空编辑器"><i data-lucide="eraser"></i></button></div>
           <div class="editor-grid"><div><input class="title-input" id="post-title-input" placeholder="文章标题" /><input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" />
@@ -403,6 +414,11 @@
             </div>
             <p id="weather-settings-message" class="weather-settings-note" role="status"></p>
           </form>
+        </div>
+        <div class="manager-view" id="manager-music">
+          <p id="qq-music-connection" role="status"></p>
+          <img id="qq-music-qr" width="180" height="180" alt="QQ 音乐登录二维码" hidden />
+          <button class="primary-button" type="button" id="qq-music-scan">重新扫码</button>
         </div>
       </section>
     </div>

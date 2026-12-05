@@ -95,14 +95,6 @@ html:has(.night-intro[open]) { overflow: hidden; }
 @keyframes doge-dash { 0% { opacity: 0; transform: translate(6px, -10px); } 12% { opacity: 1; transform: translate(-2px, 8px) scaleX(-1); } 48% { opacity: 1; transform: translate(-125px, 52px) scaleX(-1); } 60% { opacity: 1; transform: translate(-125px, 52px); } 92% { opacity: 1; transform: translate(2px, 74px); } 100% { opacity: 0; transform: translate(10px, 75px); } }
 .easter-status { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; clip-path: inset(50%); }
 
-.moon-tracks { display: grid; list-style: none; margin: 0; padding: 0; gap: 8px; }
-.moon-tracks button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 66%, transparent); color: var(--ink); text-align: left; }
-.moon-tracks button:hover, .moon-tracks button:focus-visible, .moon-tracks button[aria-pressed="true"] { border-color: var(--violet); }
-.moon-tracks strong, .moon-tracks small { display: block; }
-.moon-tracks strong { font-size: .875rem; }
-.moon-tracks small { color: var(--muted); font-size: .75rem; margin-top: 3px; }
-.track-play { display: grid; place-items: center; width: 28px; height: 28px; padding-left: 2px; background: var(--violet); color: #fff; font-size: .625rem; }
-.track-wave { width: 29px; height: 22px; background: linear-gradient(90deg, var(--violet), var(--hot)); clip-path: polygon(0 36%, 11% 36%, 11% 65%, 21% 65%, 21% 21%, 32% 21%, 32% 80%, 42% 80%, 42% 4%, 53% 4%, 53% 96%, 63% 96%, 63% 24%, 74% 24%, 74% 76%, 84% 76%, 84% 37%, 96% 37%, 96% 63%, 100% 63%, 100% 51%, 0 51%); }
 
 .calendar-memory { position: absolute; inset: auto auto 3px 3px; display: grid; place-items: center; width: min(35px, calc(100% - 6px)); height: 29px; border: 0; background: transparent; color: var(--violet); }
 .calendar-memory:hover, .calendar-memory[aria-expanded="true"] { background: color-mix(in srgb, var(--violet) 15%, var(--paper)); }

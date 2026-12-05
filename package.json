@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "qq-music:local": "node scripts/qq-music-local/run.cjs",
     "create-admin": "node scripts/create-admin.js",
     "import-local": "node scripts/import-local-content.js",
     "export-content": "node scripts/export-content.js",

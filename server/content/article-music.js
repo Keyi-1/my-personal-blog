@@ -1,4 +1,5 @@
 import rateLimit from "express-rate-limit";
+import { registerLocalQQAdmin, resolveLocalQQ } from "./qq-music-local.js";
 
 const qqHosts = new Set(["y.qq.com", "i.y.qq.com", "i2.y.qq.com", "c.y.qq.com", "c6.y.qq.com"]);
 const neteaseHosts = new Set(["music.163.com", "y.music.163.com", "163cn.tv"]);
@@ -9,9 +10,17 @@ function parseShare(value) {
   try {
     const url = new URL(value);
     if (!["https:", "http:"].includes(url.protocol) || url.port || url.username || url.password) return null;
-    const provider = qqHosts.has(url.hostname) ? "qq" : neteaseHosts.has(url.hostname) ? "netease" : null;
+    const provider = qqHosts.has(url.hostname) ? "qq"
+      : neteaseHosts.has(url.hostname) ? "netease"
+      : url.hostname === "music.apple.com" ? "apple" : null;
     if (!provider) return null;
     url.protocol = "https:";
+    if (provider === "apple") {
+      const id = url.pathname.match(/^\/(?:[a-z]{2}\/)?song\/(?:[^/]+\/)?(\d{1,16})\/?$/i)?.[1]
+        || (/^\/(?:[a-z]{2}\/)?album\//i.test(url.pathname) && url.searchParams.get("i"));
+      if (!/^\d{1,16}$/.test(id || "")) return null;
+      return { provider, url, id, country: url.pathname.match(/^\/([a-z]{2})\//i)?.[1]?.toUpperCase() || "US" };
+    }
     const page = url.hash.startsWith("#/song") ? new URL(url.hash.slice(1), url.origin) : url;
     if (provider === "qq") {
       const fragment = new URLSearchParams(url.hash.slice(1));
@@ -109,7 +118,26 @@ async function qqLyrics(mid, signal) {
   return Buffer.from(data.lyric, "base64").toString("utf8");
 }
 
+async function resolveApple({ id, country }, signal) {
+  const data = await fetchJson("https://itunes.apple.com/lookup?" + new URLSearchParams({ id, country }), signal);
+  const detail = data.results?.find((song) => String(song.trackId) === id && song.kind === "song");
+  if (!detail) return unavailable;
+  const cover = mediaUrl(detail.artworkUrl100, undefined, (host) => host.endsWith(".mzstatic.com"));
+  const url = mediaUrl(detail.previewUrl, undefined, (host) => host === "audio-ssl.itunes.apple.com");
+  return {
+    title: detail.trackName,
+    artist: detail.artistName,
+    cover: cover?.replace(/\/100x100bb\.jpg$/, "/300x300bb.jpg"),
+    status: url ? "preview" : "unavailable",
+    ...(url && { url })
+  };
+}
+
 async function resolveSongInfo(track, signal) {
+  if (track.provider === "apple") {
+    const { title, artist, cover } = await resolveApple(track, signal);
+    return { title, artist, cover };
+  }
   if (track.provider === "qq") {
     const detailRequest = qqRequest({ detail: qqDetail(track.mid ? { song_mid: track.mid } : { song_id: Number(track.id) }) }, signal)
       .then((response) => response.detail?.data?.track_info);
@@ -135,6 +163,15 @@ async function resolveQQ({ mid, id }, signal) {
     detail = response.detail?.data?.track_info;
     mid = detail?.mid;
     if (!/^[A-Za-z0-9]{12,20}$/.test(mid || "")) return unavailable;
+  }
+  const local = await resolveLocalQQ(mid, signal);
+  if (local) {
+    if (!detail) {
+      detail = await qqRequest({ detail: qqDetail({ song_mid: mid }) }, signal)
+        .then((response) => response.detail?.data?.track_info)
+        .catch(() => null);
+    }
+    return { ...qqSongInfo(detail), ...local };
   }
   const response = await qqRequest({
     detail: qqDetail({ song_mid: mid }),
@@ -171,6 +208,7 @@ async function resolveNetease({ id }, signal) {
 }
 
 export function registerArticleMusic(app) {
+  registerLocalQQAdmin(app);
   app.get("/api/article-song-info", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
     const input = req.query.url;
     const share = typeof input === "string" && input.length <= 2048 && parseShare(input);
@@ -192,9 +230,10 @@ export function registerArticleMusic(app) {
     const share = typeof input === "string" && input.length <= 2048 && parseShare(input);
     if (!share) return res.status(400).json(unavailable);
     try {
-      const signal = AbortSignal.timeout(7500);
+      const signal = AbortSignal.timeout(12_000);
       const track = await expandShare(share, signal);
       if (!track) return res.json(unavailable);
+      if (track.provider === "apple") return res.json(await resolveApple(track, signal));
       return res.json(await (track.provider === "qq" ? resolveQQ(track, signal) : resolveNetease(track, signal)));
     } catch {
       return res.json(serviceError);

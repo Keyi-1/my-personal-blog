@@ -42,6 +42,17 @@ npm run export-content -- data/content-backup.json
 
 前端会优先读取 `/api/steam/recent`，支持 `{ "games": [...] }` 或 Steam 原始的 `{ "response": { "games": [...] } }` 数据结构。接口不可用时会自动显示演示游戏。Steam Web API Key 必须只保存在服务端环境变量中，不能写入 `app.js`。
 
+### 本地 QQ 音乐取源
+
+在网站所在机器上安装并启动取源服务。已经在 `data/qq-music-local/` 装好依赖时，可以直接启动。
+
+```bash
+npm install --prefix ./data/qq-music-local --save-exact @yakult-green-tea/qq-music-api@3.3.9
+npm run qq-music:local
+```
+
+取源服务监听 `127.0.0.1:3217`。在网站管理台的「QQ 音乐」页签扫码。取源服务会复用保存在 `data/qq-music-local/` 的加密会话，主页和文章播放器通过网站后端播放。该目录由 Git 忽略。
+
 ## 后续接入
 
 1. 已完成服务端和管理员认证骨架（详细方案见下文）。
