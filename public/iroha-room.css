@@ -20,6 +20,9 @@
   background: var(--room-image) 0 0 / 100% 100% no-repeat;
 }
 .room-overcast, .room-rain-tone, .room-lamp-light { position: absolute; inset: 0; opacity: 0; transition: opacity .8s ease; }
+/* Keep cropped props, portrait margins and the painting on the same diffuse artwork. */
+.scene-home[data-after-sunset] { --room-image: var(--room-overcast-image); }
+.scene-home[data-weather="clear"] .room-overcast { opacity: clamp(0, calc(var(--night, 0) * 2), 1); }
 .room-overcast { background: var(--room-overcast-image) 0 0 / 100% 100% no-repeat; }
 .scene-home:is([data-weather="cloudy"], [data-weather="rain"]) .room-overcast { opacity: 1; }
 .scene-home:is([data-weather="cloudy"], [data-weather="rain"]) .scene-room { --room-image: var(--room-overcast-image); }

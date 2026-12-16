@@ -25,11 +25,17 @@ async function fetchWeather({ latitude, longitude }) {
   const data = await getOpenMeteo("https://api.open-meteo.com/v1/forecast", {
     latitude,
     longitude,
+    daily: "sunrise,sunset",
+    forecast_days: 1,
+    timezone: "auto",
+    timeformat: "unixtime",
     current: "temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m"
   });
   const { temperature_2m: temperature, weather_code: code, relative_humidity_2m: humidity, wind_speed_10m: windSpeed } = data.current || {};
   if (![temperature, code, humidity, windSpeed].every(Number.isFinite)) throw new Error("Invalid current weather");
-  return { temperature, code, humidity, windSpeed };
+  const sunrise = data.daily?.sunrise?.[0];
+  const sunset = data.daily?.sunset?.[0];
+  return { temperature, code, humidity, windSpeed, sunrise, sunset };
 }
 
 async function currentWeather(settings) {

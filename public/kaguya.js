@@ -158,7 +158,7 @@
     const mealMemory = document.querySelector("#room-meal-memory");
     let mealTimer;
     let memoryTimer;
-    fan.setAttribute("aria-pressed", !reducedMotion.matches);
+    fan.setAttribute("aria-pressed", "false");
     fan.addEventListener("click", () => {
       fan.setAttribute("aria-pressed", fan.getAttribute("aria-pressed") === "false");
     });

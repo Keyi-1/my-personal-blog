@@ -64,7 +64,35 @@
   const occupiedSlots = new Map();
   const queue = [];
   let stopIndex = 0;
-  let collected = 0;
+  let collected=0, performing=false, songTimer;
+  const show=document.querySelector("#pet-show");
+  const mic=document.querySelector("#fushi-mic");
+  const song=document.querySelector("#pet-song");
+  const world=document.querySelector(".scene-world");
+  const drums=[...world.querySelectorAll(".moon-drum")];
+  const game=document.querySelector("#moon-game");
+  const miniature=document.querySelector("#miniature");
+  const bars=world.querySelector(".sound-bars");
+  const festival=window.MoonFestival;
+  for(let i=0;i<47;i++){
+    const bar=document.createElement("i");
+    bar.style.setProperty("--height",Math.round(15+52*Math.abs(Math.sin(i*1.68)*Math.cos(i*.27))+19*Math.sin(i)**2)+"%");
+    bar.style.animationDelay=-i*.19+"s";
+    bars.append(bar);
+  }
+  function leaveStage(){
+    clearTimeout(songTimer);
+    show.hidden=true;
+    song.disabled=false;
+    world.removeAttribute("data-singing");
+    world.removeAttribute("data-solo");
+    mic.title="邀请不死上台";
+    message.textContent="";
+    pet.setAttribute("aria-label","摸摸不死，邀请它上台");
+    mic.setAttribute("aria-label","邀请不死上台");
+    if(performing)movePet(50,42);
+    performing=false;
+  }
   let collecting = false;
   let roamTimer;
   let messageTimer;
@@ -97,7 +125,7 @@
   }
 
   function moveAlongPath() {
-    if (collecting || pet.matches(":hover, :focus-visible")) return;
+    if (performing || collecting || pet.matches(":hover, :focus-visible")) return;
     const [x, y] = stops[stopIndex];
     stopIndex = (stopIndex + 1) % stops.length;
     movePet(x, y);
@@ -106,9 +134,10 @@
 
   function syncPet() {
     const visible = document.body.classList.contains("dark") && !document.body.classList.contains("reading-view") && !intro.open && !panel.open;
+    if(!visible || game.open || miniature.open || document.hidden)leaveStage();
     path.hidden = !visible;
     if (visible) collectNext();
-    if (visible && !reducedMotion.matches && !document.hidden) {
+    if (visible && !game.open && !miniature.open && !reducedMotion.matches && !document.hidden) {
       if (!roamTimer) roamTimer = setInterval(moveAlongPath, 3300);
     } else {
       clearInterval(roamTimer);
@@ -160,6 +189,8 @@
   const observer = new MutationObserver(syncPet);
   observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
   observer.observe(intro, { attributes: true, attributeFilter: ["open"] });
+  observer.observe(game,{attributes:true,attributeFilter:["open"]});
+  observer.observe(miniature,{attributes:true,attributeFilter:["open"]});
   observer.observe(panel, { attributes: true, attributeFilter: ["open"] });
   document.addEventListener("visibilitychange", syncPet);
   reducedMotion.addEventListener("change", syncPet);
@@ -176,14 +207,64 @@
     }, 1700);
   }
 
-  pet.addEventListener("click", () => {
-    if (!collecting) greet("不死蹦了一下！");
-  });
+  function invite(){
+    if(collecting||queue.length){greet("等我捡完金币！");return}
+    if(performing){
+      const lines=["再摸一下！","要一起敲鼓吗？","今晚我主唱！","♪ 啾——"];
+      greet(lines[stopIndex++%lines.length]);
+      stopIndex%=stops.length;
+      festival.note(3);
+      return;
+    }
+    festival.note(0);
+    performing=true;
+    world.setAttribute("data-solo","");
+    show.hidden=false;
+    pet.setAttribute("aria-label","摸摸舞台上的不死");
+    mic.setAttribute("aria-label","和不死打招呼");
+    mic.title="和不死打招呼";
+    greet("我来唱！你打鼓！");
+  }
+  pet.addEventListener("click",invite);
+  mic.addEventListener("click",invite);
+  document.querySelector("#pet-return").onclick=()=>{leaveStage();pet.focus({preventScroll:true});};
+  function beat(i){
+    festival.drum(i);
+    if(!reducedMotion.matches)drums[i].animate([{scale:".87",filter:"brightness(1.85)"},{scale:"1",filter:"brightness(1)"}],{duration:280});
+    if(performing && !reducedMotion.matches)pet.animate([{translate:"0 0"},{translate:"0 -10px"},{translate:"0 0"}],{duration:290});
+  }
+  drums.forEach((drum,i)=>drum.onclick=()=>beat(i));
+  song.onclick=()=>{
+    if(!performing||song.disabled)return;
+    if(collected<2){greet("还差 "+(2-collected)+" 枚，点前排金币！");return}
+    collected-=2;
+    pocket.textContent="金币："+collected;
+    song.disabled=true;
+    world.setAttribute("data-singing","");
+    const melody=[0,1,2,3,2,1,0,1,2,2,1,3,2,0,1,0];
+    let n=0;
+    function phrase(){
+      if(n===melody.length){
+        world.removeAttribute("data-singing");
+        song.disabled=false;
+        greet("谢谢你的应援！");
+        return;
+      }
+      festival.note(melody[n]);
+      if(n%2===0)beat(n%4===0?0:1);
+      if(n%4===0)greet(["♪","♫ ♪","♪ ♫ ♪","再来一次！"][n/4]);
+      n++;
+      songTimer=setTimeout(phrase,290);
+    }
+    phrase();
+  };
 
   coins.forEach((coin) => {
     placeCoin(coin);
     coin.addEventListener("click", () => {
       if (coin.hidden || coin.hasAttribute("data-queued")) return;
+      if(song.disabled){greet("唱完就来！");return}
+      if(performing)leaveStage();
       coin.setAttribute("data-queued", "");
       coin.setAttribute("aria-disabled", "true");
       queue.push(coin);

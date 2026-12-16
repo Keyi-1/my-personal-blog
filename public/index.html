@@ -7,12 +7,14 @@
     <title>Keyi 的个人网站</title>
     <link rel="stylesheet" href="vendor/web/site-fonts.css" />
     <link rel="stylesheet" href="vendor/web/katex.min.css" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=2" />
     <link rel="stylesheet" href="kaguya.css" />
     <link rel="stylesheet" href="home-scene.css" />
     <link rel="stylesheet" href="concert.css" />
-    <link rel="stylesheet" href="iroha-room.css" />
+    <link rel="stylesheet" href="iroha-room.css?v=7" />
     <link rel="stylesheet" href="article-music.css" />
+    <link rel="stylesheet" href="miniature.css?v=9" />
+    <link rel="stylesheet" href="moon-festival.css?v=3" />
   </head>
   <body>
     <dialog class="night-intro" id="night-intro" aria-label="夜路上的七彩电线杆">
@@ -101,6 +103,12 @@
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="scene-heading">
         <h1 id="home-title" tabindex="-1">珍惜当下<span>就是穿越时空</span></h1>
+        <button id="explore" aria-haspopup="dialog"><i data-lucide="box"></i>探索 3D 场景</button>
+        <button id="moon-play" aria-haspopup="dialog"><i data-lucide="music-2"></i>灯笼合奏</button>
+        <div id="pet-show" hidden>
+          <button id="pet-song"><i data-lucide="mic-2" aria-hidden="true"></i>点歌 · 2 金币</button>
+          <button id="pet-return"><i data-lucide="undo-2" aria-hidden="true"></i>回前排</button>
+        </div>
       </div>
 
       <div class="scene-room" aria-label="彩叶家的小物件">
@@ -148,6 +156,12 @@
       </div>
 
       <div class="scene-world" aria-label="月读的小物件">
+        <div class="moon-band" aria-label="月读小乐队">
+          <div class="sound-bars" aria-hidden="true"></div>
+          <button class="moon-drum" aria-label="敲响左侧太鼓" title="敲太鼓"><span>月</span></button>
+          <button class="moon-drum" aria-label="敲响右侧太鼓" title="敲太鼓"><span>夜</span></button>
+          <button id="fushi-mic" aria-label="邀请不死上台" title="邀请不死上台"><span aria-hidden="true"></span></button>
+        </div>
         <button class="concert-cue" id="concert-cue" type="button"><span class="concert-ring" aria-hidden="true"></span><span id="concert-cue-label">点亮舞台</span></button>
         <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
         <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
@@ -308,12 +322,18 @@
       <a class="icon-button archive-back" href="#home" aria-label="返回首页"><span aria-hidden="true">←</span></a>
       <div class="archive-heading">
         <div><span class="section-kicker">NOTES / ARCHIVE</span><h1 id="archive-title">全部文章</h1></div>
-        <p id="archive-count"></p>
+        <p id="archive-count" role="status"></p>
       </div>
+      <div class="archive-tools" hidden>
+        <label><i data-lucide="search" aria-hidden="true"></i><input id="archive-search" type="search" aria-label="搜索文章标题、摘要或日期" placeholder="搜索标题、摘要或日期" /></label>
+        <select id="archive-sort" aria-label="文章排序"><option value="new">最新在前</option><option value="old">最早在前</option></select>
+      </div>
+      <p class="empty-state" id="archive-empty" hidden>没有匹配的文章。<button class="text-button" id="archive-reset">清空搜索</button></p>
       <div class="archive-list" id="archive-list"></div>
     </section>
 
     <article class="article-page page-shell" id="article-view" hidden aria-labelledby="article-title">
+      <div id="reading-progress" aria-hidden="true"></div>
       <a class="text-button article-back" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a>
       <header class="article-header">
         <h1 id="article-title"></h1>
@@ -446,6 +466,52 @@
       </form>
     </dialog>
 
+    <dialog id="miniature" aria-labelledby="mini-title">
+      <header><strong id="mini-title"></strong><button id="moon-stamps" hidden>灯印 0/3</button><button id="mini-close" autofocus>返回首页 ×</button></header>
+      <div id="mini-view"></div>
+      <footer>
+        <div id="mini-status" role="status"></div>
+        <div id="mini-actions">
+          <button data-action="left" aria-label="向左旋转">↶</button>
+          <button data-action="right" aria-label="向右旋转">↷</button>
+          <button data-action="out" aria-label="缩小">−</button>
+          <button data-action="in" aria-label="放大">＋</button>
+          <button data-action="reset">全景</button>
+          <button data-action="living">客厅</button>
+          <button data-action="shelf">书影音</button>
+          <button data-action="closet">衣柜</button>
+          <button data-action="kitchen">厨房</button>
+          <button data-action="entry">玄关</button>
+          <button data-action="bath">浴室</button>
+          <button data-action="gate">鸟居</button>
+          <button data-action="stairs">大阶梯</button>
+          <button data-action="shore">水岸</button>
+          <button data-action="next">下一站</button>
+          <button data-action="light"></button>
+        </div>
+      </footer>
+    </dialog>
+    <dialog id="ac-message" aria-labelledby="ac-line">
+      <form method="dialog"><p id="ac-line">无法打开！热着吧TT</p><button autofocus>好吧，吹风扇</button></form>
+    </dialog>
+    <dialog id="moon-game" aria-labelledby="moon-game-title">
+      <div class="festival-top"><button id="notes-sound" aria-pressed="true">音效开</button>
+        <span id="notes-best">最佳 0 轮</span><button id="notes-close" aria-label="关闭灯笼合奏">×</button></div>
+      <h2 id="moon-game-title">灯笼合奏</h2>
+      <p id="notes-line" role="status">每轮换曲，同一盏灯也会连续亮起。</p>
+      <div id="notes-lamps">
+        <button style="--paper:#ffc05e" aria-label="月，按键 1"><span>月</span><kbd>1</kbd></button>
+        <button style="--paper:#ff93b3" aria-label="花，按键 2"><span>花</span><kbd>2</kbd></button>
+        <button style="--paper:#61e8de" aria-label="潮，按键 3"><span>潮</span><kbd>3</kbd></button>
+        <button style="--paper:#baa1ff" aria-label="星，按键 4"><span>星</span><kbd>4</kbd></button>
+      </div>
+      <div id="notes-track" aria-hidden="true"></div>
+      <button id="notes-start">开始合奏</button>
+      <p id="notes-gift">连过 3 轮，解锁舞台烟花</p>
+      <div id="notes-seals"></div>
+    </dialog>
+    <script src="moon-festival.js?v=2"></script>
+    <script defer src="miniature.js?v=10"></script>
     <script src="vendor/web/lucide.min.js"></script>
     <script src="vendor/web/marked.umd.js"></script>
     <script src="vendor/web/purify.min.js"></script>
@@ -454,9 +520,9 @@
     <script src="vendor/web/auto-render.min.js"></script>
     <script src="vendor/raindrop-fx/index.js"></script>
     <script src="article-music.js"></script>
-    <script src="app.js"></script>
-    <script src="home-scene.js"></script>
-    <script src="site-weather.js"></script>
+    <script src="app.js?v=2"></script>
+    <script src="home-scene.js?v=2"></script>
+    <script src="site-weather.js?v=7"></script>
     <script src="room-collections.js"></script>
     <script src="concert.js"></script>
   </body>

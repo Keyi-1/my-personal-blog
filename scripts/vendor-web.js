@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const packages = path.join(root, "node_modules");
@@ -38,6 +39,16 @@ for (const [packageName, source] of fonts) {
   fontStyles.push(css.replaceAll("Space Grotesk Variable", "Space Grotesk"));
 }
 await writeFile(path.join(target, "site-fonts.css"), fontStyles.join("\n"));
-for (const packageName of new Set([...assets, ...fonts].map(([name]) => name))) {
+await build({
+  entryPoints: [path.join(root, "public/models.js")],
+  outfile: path.join(target, "keyi-scenes.min.js"),
+  bundle: true,
+  loader: { ".webp": "dataurl" },
+  format: "iife",
+  globalName: "KeyiScenes",
+  minify: true,
+  target: "es2020"
+});
+for (const packageName of new Set(["three", ...[...assets, ...fonts].map(([name]) => name)])) {
   await copy(packageName, "LICENSE", `licenses/${packageName.replaceAll("/", "-").replace(/^@/, "")}.txt`);
 }

@@ -293,7 +293,7 @@ async function loadContent() {
     todosError = contentError(todoResult);
   }
   todosLoaded = true;
-  renderPosts(); renderArchive(); renderRoute(); renderTodos();
+  renderPosts(); renderRoute(); renderTodos();
 }
 
 async function loadAdminPosts() {
@@ -663,15 +663,48 @@ function renderPosts() {
   renderIcons();
 }
 
+const archiveSearch = $("#archive-search");
+const archiveSort = $("#archive-sort");
+let archiveScroll = 0;
+let archiveRows = [];
+
+function filterArchive() {
+  const terms = archiveSearch.value.trim().toLowerCase().split(/\s+/);
+  let count = 0;
+  for (const { row, text } of archiveRows) {
+    row.hidden = !terms.every(term => text.includes(term));
+    if (!row.hidden) row.querySelector(".archive-number").textContent = String(++count).padStart(2, "0");
+  }
+  $("#archive-count").textContent = count === archiveRows.length ? `${count} 篇记录` : `${count} / ${archiveRows.length} 篇记录`;
+  $("#archive-empty").hidden = count > 0 || !archiveRows.length;
+}
+
+archiveSearch.addEventListener("input", filterArchive);
+archiveSort.addEventListener("change", renderArchive);
+$("#archive-reset").onclick = () => {
+  archiveSearch.value = "";
+  filterArchive();
+  archiveSearch.focus();
+};
+
 function renderArchive() {
+  if ($("#archive-view").hidden) return;
+  $(".archive-tools").hidden = !!postsError || !posts.length;
+  $("#archive-empty").hidden = true;
   if (postsError) {
     $("#archive-count").textContent = "";
     $("#archive-list").innerHTML = contentNotice(postsError);
     return;
   }
   const allPosts = getAllPosts();
-  $("#archive-count").textContent = `${allPosts.length} 篇记录`;
+  if (archiveSort.value === "old") allPosts.reverse();
   $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${encodeURIComponent(post.id)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${encodeURIComponent(post.id)}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  archiveRows = $$(".archive-item").map((row, i) => {
+    const { title, excerpt, publishedOn } = allPosts[i];
+    return { row, text: [title, excerpt, publishedOn].join(" ").toLowerCase() };
+  });
+  filterArchive();
+  if (!allPosts.length) $("#archive-list").innerHTML = contentNotice(todosLoaded ? "还没有发布文章。" : "正在加载文章…");
   renderIcons();
 }
 
@@ -709,7 +742,10 @@ function renderGamesDemo() {
   renderGames(defaultGames);
 }
 
+let gamesRequested = false;
 async function loadSteamGames() {
+  gamesRequested = true;
+  $("#games-status").textContent = "正在加载最近的游戏记录…";
   try {
     const response = await fetch("/api/steam/recent", { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("Steam endpoint unavailable");
@@ -1021,7 +1057,24 @@ const articleOutline = (() => {
 
 async function openReader(id, headingTarget = "") {
   let post = getPost(id);
-  if (!post?.body) { try { post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post; postDetails.set(id, post); } catch { return; } }
+  if (!post?.body) {
+    $("#article-title").textContent = post.title;
+    $("#article-meta").textContent = "正在加载正文…";
+    $("#article-content").replaceChildren();
+    try {
+      post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post;
+      postDetails.set(id, post);
+    } catch {
+      if (readerRoute !== id || renderedReaderPost) return;
+      $("#article-meta").textContent = "正文加载失败，请检查网络后重试。";
+      const retry = document.createElement("button");
+      retry.className = "text-button";
+      retry.textContent = "重新加载";
+      retry.onclick = () => openReader(id, headingTarget);
+      $("#article-content").replaceChildren(retry);
+      return;
+    }
+  }
   if (readerRoute !== id) return;
   if (renderedReaderPost !== post) {
     renderedReaderPost = post;
@@ -1088,12 +1141,15 @@ function closeModals() { ArticleMusic.stopPreview(); $("#manager-modal").hidden 
 
 function renderRoute() {
   const route = window.location.hash.slice(1);
+  if (route === "games" && !gamesRequested) loadSteamGames();
   const [postRoute, query = ""] = route.split("?");
   let postId = "";
   if (postRoute.startsWith("post/")) {
     try { postId = decodeURIComponent(postRoute.slice(5)); } catch { /* Ignore malformed routes. */ }
   }
   const showingArticle = Boolean(postId && getPost(postId));
+  if (!$("#archive-view").hidden && showingArticle) archiveScroll = window.scrollY;
+  if (!showingArticle && route !== "articles") archiveScroll = 0;
   const nextReader = showingArticle ? postId : "";
   if (nextReader !== readerRoute) {
     ArticleMusic.leave();
@@ -1111,7 +1167,9 @@ function renderRoute() {
   if (showingArchive) renderArchive();
   const headingTarget = showingArticle ? new URLSearchParams(query).get("heading") : "";
   if (showingArticle) openReader(postId, headingTarget);
-  if (showingArchive || (showingArticle && !headingTarget)) window.scrollTo(0, 0);
+  if (showingArchive || (showingArticle && !headingTarget)) {
+    window.scrollTo({ top: showingArchive ? archiveScroll : 0, behavior: "instant" });
+  }
 }
 
 function updatePreview() { renderMarkdown($("#markdown-preview"), $("#markdown-input").value, editorMedia); }
@@ -1868,7 +1926,7 @@ window.addEventListener("hashchange", renderRoute);
 $("#todo-date").value = toLocalISO(new Date());
 if (location.protocol === "file:") loadContent();
 else refreshAuth().finally(loadContent);
-loadSteamGames(); updatePreview(); initTheme(); renderIcons(); renderRoute();
+updatePreview(); initTheme(); renderIcons(); renderRoute();
 const roomClock = $("#room-clock-time");
 const roomClockButton = $("#clock-toggle");
 const segmentLabels = "abcdefg";

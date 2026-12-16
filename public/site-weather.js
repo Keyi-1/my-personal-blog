@@ -17,6 +17,23 @@
     82: "强阵雨", 85: "阵雪", 86: "阵雪", 95: "雷雨", 96: "雷雨伴冰雹", 99: "雷雨伴冰雹"
   };
   let weatherLoading = false;
+  let solar;
+  function updateSky() {
+    const now = new Date();
+    const seconds = now.getTime() / 1000;
+    const fallback = (now.getHours() * 60 + now.getMinutes()) * 60;
+    const daylight = solar
+      ? Math.min(seconds - solar.sunrise, solar.sunset - seconds)
+      : Math.min(fallback - 6 * 3600, 18 * 3600 - fallback);
+    const night = Math.max(0, Math.min(1, .5 - daylight / 3600));
+    const dusk = Math.max(0, 1 - Math.abs(daylight) / 2700);
+    room.toggleAttribute("data-after-sunset", daylight <= 0);
+    room.style.setProperty("--night", night.toFixed(3));
+    room.style.setProperty("--dusk", dusk.toFixed(3));
+  }
+  updateSky();
+  setInterval(updateSky, 60000);
+  document.addEventListener("visibilitychange", updateSky);
 
   function weatherScene(code) {
     if (!Number.isInteger(code) || code < 2) return "clear";
@@ -25,6 +42,11 @@
   }
 
   function renderWeather({ location, current, stale = false }, message = "") {
+    if (!message) {
+      solar = Number.isFinite(current?.sunrise) && Number.isFinite(current?.sunset)
+        && current.sunrise < current.sunset ? current : null;
+      updateSky();
+    }
     if (!preview && (current || (!location && !message))) room.dataset.weather = weatherScene(current?.code);
     locationValue.textContent = location || (message ? "暂不可用" : "尚未设置");
     locationNote.textContent = current ? `风速 ${Math.round(current.windSpeed)} km/h` : "";

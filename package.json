@@ -11,7 +11,7 @@
     "import-local": "node scripts/import-local-content.js",
     "export-content": "node scripts/export-content.js",
     "backup:sqlite": "node scripts/backup-sqlite.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "vendor:web": "node scripts/vendor-web.js"
   },
   "dependencies": {
@@ -34,8 +34,10 @@
     "@fontsource/dm-mono": "5.3.0",
     "@highlightjs/cdn-assets": "11.12.0",
     "dompurify": "3.5.0",
+    "esbuild": "0.25.12",
     "katex": "0.19.1",
     "lucide": "0.468.0",
-    "marked": "18.3.0"
+    "marked": "18.3.0",
+    "three": "0.180.0"
   }
 }
