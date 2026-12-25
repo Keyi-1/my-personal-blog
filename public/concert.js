@@ -91,11 +91,6 @@
   }
 
   cue.addEventListener("click", beginCue);
-  document.querySelector("#concert-shortcut").addEventListener("click", (event) => {
-    if (!document.body.classList.contains("dark") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    beginCue();
-  });
 
   function markCloseupReady() {
     if (closeup.naturalWidth) concert.setAttribute("data-close-ready", "");

@@ -8,7 +8,15 @@ const formats = { "image/jpeg": "jpeg", "image/png": "png", "image/webp": "webp"
 
 const invalidPhoto = () => validationError("请选择 5 MB 以内、边长不超过 8192 像素的 JPG、PNG 或 WebP 照片");
 
-export function albumCaption(value) {
+export function albumDetails({ caption = "", month = "", location = "" } = {}) {
+  if (typeof month !== "string" || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month))) {
+    throw validationError("拍摄年月请使用 YYYY-MM 格式");
+  }
+  if (typeof location !== "string" || location.length > 60) throw validationError("地点最多 60 个字符");
+  return { caption: albumCaption(caption), month, location: location.trim() };
+}
+
+function albumCaption(value) {
   if (typeof value !== "string" || value.length > 120) throw validationError("照片说明最多 120 个字符");
   return value.trim();
 }

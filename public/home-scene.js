@@ -27,7 +27,8 @@
   }
 
   function leavePanel() {
-    location.hash = "home";
+    location.hash = document.body.hasAttribute("data-phone") &&
+      ["games", "status", "books", "films", "album", "about"].includes(activeSection?.id) ? "more" : "home";
     syncPanel();
   }
 
@@ -59,11 +60,11 @@
   const coins = [...document.querySelectorAll(".world-coin")];
   const pocket = document.querySelector("#coin-pocket");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const stops = [[78, 66], [63, 33], [31, 72], [16, 54], [47, 66], [67, 61]];
-  const coinSlots = [13.5, 28.1, 42.7, 57.3, 71.9, 86.5];
-  const occupiedSlots = new Map();
   const queue = [];
-  let stopIndex = 0;
+  let x = 50, direction = 1, greeting = 0;
+  let active = false, approaching = false, inFlight = false;
+  let moveTimer, coinTimer, messageTimer, pickupTimer;
+  let previousCount = 0;
   let collected=0, performing=false, songTimer;
   const show=document.querySelector("#pet-show");
   const mic=document.querySelector("#fushi-mic");
@@ -90,104 +91,189 @@
     message.textContent="";
     pet.setAttribute("aria-label","摸摸不死，邀请它上台");
     mic.setAttribute("aria-label","邀请不死上台");
-    if(performing)movePet(50,42);
-    performing=false;
-  }
-  let collecting = false;
-  let roamTimer;
-  let messageTimer;
-  let hoppingTimer;
-  let pickupTimer;
-
-  function placeCoin(coin) {
-    // The last slot stays reserved until its coin reappears in a new spot.
-    const occupied = new Set(occupiedSlots.values());
-    const available = coinSlots.filter((slot) => !occupied.has(slot));
-    const slot = available[Math.floor(Math.random() * available.length)];
-    occupiedSlots.set(coin, slot);
-    coin.style.setProperty("--coin-x", `${slot}%`);
-    coin.style.setProperty("--coin-nudge", Math.random() * 2 - 1);
-    coin.removeAttribute("data-queued");
-    coin.removeAttribute("aria-disabled");
-    coin.hidden = false;
+    approaching = false;
+    if (performing) {
+      performing = false;
+      inFlight = active;
+      hop(520, 18);
+      scheduleMove(reducedMotion.matches ? 0 : 540);
+    }
   }
 
-  function movePet(x, y) {
-    petPosition.style.setProperty("--pet-x", `${x}%`);
-    petPosition.style.setProperty("--pet-y", `${y}%`);
+  // Leave targeted coins alone, and always keep at least one available during idle play.
+  function refreshCoins() {
+    clearTimeout(coinTimer);
+    coinTimer = undefined;
+    if (!active || queue.length) return;
+    const visible = coins.filter(c => !c.hidden);
+    if (!visible.length) {
+      coinTimer = setTimeout(spawnCoins, 1300 + Math.random() * 1100);
+    } else if (visible.length === 1) {
+      coinTimer = setTimeout(spawnCoins, 3800 + Math.random() * 1400);
+    } else if (!reducedMotion.matches) {
+      coinTimer = setTimeout(() => {
+        if (!queue.length && !visible.some(c => c.matches(":hover, :focus"))) {
+          visible[Math.floor(Math.random() * visible.length)].hidden = true;
+        }
+        refreshCoins();
+      }, 8500 + Math.random() * 4000);
+    }
   }
 
-  function hop() {
-    if (reducedMotion.matches) return;
-    pet.classList.add("pet-hopping");
-    clearTimeout(hoppingTimer);
-    hoppingTimer = setTimeout(() => pet.classList.remove("pet-hopping"), 970);
+  function spawnCoins() {
+    coinTimer = undefined;
+    if (!active || queue.length) return;
+    const width = world.clientWidth;
+    if (!width) return;
+    const occupied = coins.filter(c => !c.hidden).map(c => Number(c.dataset.x));
+    const gap = Math.max(9, 58 / width * 100);
+    const options = [1, 2, 3].filter(n => n !== previousCount && n > occupied.length);
+    if (!options.length) return;
+    const count = options[Math.floor(Math.random() * options.length)];
+    // A short trail can form on either side. Never spawn under the pet.
+    let anchor = 12 + Math.random() * 76;
+    for (const coin of coins) {
+      if (!coin.hidden || occupied.length >= count) continue;
+      const spots = [];
+      for (let p = 10; p <= 90; p += 2) {
+        if (Math.abs(p - x) * width / 100 < 61 || occupied.some(other => Math.abs(p - other) < gap)) continue;
+        spots.push(p);
+      }
+      if (!spots.length) break;
+      const slot = spots.reduce((a,b) => Math.abs(a-anchor) < Math.abs(b-anchor) ? a : b);
+      occupied.push(slot);
+      anchor = slot + (slot > 50 ? -1 : 1) * (gap + Math.random() * 9);
+      coin.dataset.x = slot;
+      coin.style.setProperty("--coin-x", slot + "%");
+      coin.style.setProperty("--coin-nudge", Math.random() * 2 - 1);
+      coin.style.setProperty("--coin-lift", Math.round(Math.random() * 14) + "px");
+      coin.removeAttribute("data-queued");
+      coin.removeAttribute("aria-disabled");
+      coin.hidden = false;
+      if (!reducedMotion.matches) coin.animate([
+        { opacity: 0, transform: "translateY(9px) scale(.4)" },
+        { opacity: 1, transform: "translateY(-6px) scale(1.12)", offset: .65 },
+        { opacity: 1, transform: "none" }
+      ], { duration: 430, delay: (occupied.length - 1) * 140, fill: "backwards" });
+    }
+    previousCount = occupied.length;
+    refreshCoins();
+  }
+
+  function hop(duration = 510, height = 23, sign = 0) {
+    if (!active || reducedMotion.matches) return;
+    const lean = sign * 6;
+    pet.animate([
+      { transform: "none" },
+      { transform: "scale(1.16,.76)", offset: .13 },
+      { transform: `translateY(-${height*.58}px) rotate(${lean}deg) scale(.88,1.15)`, offset: .27, easing: "ease-out" },
+      { transform: `translateY(-${height}px) rotate(${lean}deg) scale(.99,1.03)`, offset: .44, easing: "ease-in" },
+      { transform: "scale(.94,1.08)", offset: .73 },
+      { transform: "scale(1.18,.78)", offset: .79 },
+      { transform: "scale(.96,1.06)", offset: .91 },
+      { transform: "none" }
+    ], { duration });
+  }
+
+  function scheduleMove(delay) {
+    clearTimeout(moveTimer);
+    moveTimer = active ? setTimeout(() => {
+      moveTimer = undefined;
+      inFlight = false;
+      moveAlongPath();
+    }, delay) : undefined;
   }
 
   function moveAlongPath() {
-    if (performing || collecting || pet.matches(":hover, :focus-visible")) return;
-    const [x, y] = stops[stopIndex];
-    stopIndex = (stopIndex + 1) % stops.length;
-    movePet(x, y);
-    hop();
+    if (!active || performing) return;
+    const width = world.clientWidth;
+    if (!width) return scheduleMove(350);
+    const coin = queue[0];
+    const step = Math.min(16, 13600 / width);
+    let target;
+    if (coin) target = Number(coin.dataset.x);
+    else if (approaching) target = 50;
+    else {
+      if (reducedMotion.matches) return;
+      if (pet.matches(":hover, :focus-visible")) return scheduleMove(900);
+      if (Math.random() < .22) direction *= -1;
+      const distance = step * (.45 + Math.random() * .5);
+      const blocked = p => p < 10 || p > 90 || coins.some(c => !c.hidden && Math.abs(p - Number(c.dataset.x)) * width / 100 < 50);
+      target = x + direction * distance;
+      if (blocked(target)) target = x + (direction *= -1) * distance;
+      if (blocked(target)) {
+        // A pair of coins may bracket the pet on narrow screens.
+        const exit = [x - step, x + step].find(p => p >= 10 && p <= 90 &&
+          coins.every(c => c.hidden || Math.abs(p - Number(c.dataset.x)) * width / 100 >= 35));
+        target = exit ?? x;
+      }
+    }
+    const from = x;
+    const hops = reducedMotion.matches ? 1 : Math.max(1, Math.ceil(Math.abs(target - x) / step - 1e-8));
+    x = hops === 1 ? target : x + (target - x) / hops;
+    petPosition.style.setProperty("--pet-x", x + "%");
+    const distance = Math.abs(x - from) * width / 100;
+    const duration = Math.round(390 + distance * 1.15);
+    if (!reducedMotion.matches) {
+      inFlight = true;
+      petPosition.animate([
+        { left: from + "%", offset: 0 },
+        { left: from + "%", offset: .13 },
+        { left: x + "%", offset: .73 },
+        { left: x + "%", offset: 1 }
+      ], { duration });
+      hop(duration, 16 + distance * .21, Math.sign(x - from));
+    }
+    const land = () => {
+      moveTimer = undefined;
+      inFlight = false;
+      if (hops > 1 || (!coin && (queue.length || (approaching && x !== 50)))) return moveAlongPath();
+      if (coin) finishPickup(queue.shift());
+      else if (approaching) {
+        approaching = false;
+        performing = true;
+        world.setAttribute("data-solo", "");
+        show.hidden = false;
+        greet("我来唱！你打鼓！");
+      } else scheduleMove(1200 + Math.random() * 2100);
+    };
+    if (reducedMotion.matches) land();
+    else moveTimer = setTimeout(land, duration);
   }
 
   function syncPet() {
-    const visible = document.body.classList.contains("dark") && !document.body.classList.contains("reading-view") && !intro.open && !panel.open;
-    if(!visible || game.open || miniature.open || document.hidden)leaveStage();
+    const visible = !document.body.hasAttribute("data-phone") && document.body.classList.contains("dark") && !document.body.classList.contains("reading-view") && !intro.open && !panel.open;
     path.hidden = !visible;
-    if (visible) collectNext();
-    if (visible && !game.open && !miniature.open && !reducedMotion.matches && !document.hidden) {
-      if (!roamTimer) roamTimer = setInterval(moveAlongPath, 3300);
-    } else {
-      clearInterval(roamTimer);
-      roamTimer = undefined;
+    active = visible && !game.open && !miniature.open && !document.hidden;
+    if (!active) {
+      leaveStage();
+      clearTimeout(moveTimer);
+      clearTimeout(coinTimer);
+      inFlight = false;
+      moveTimer = coinTimer = undefined;
+      return;
     }
+    if (!queue.length && !coinTimer) {
+      if (coins.every(c => c.hidden)) spawnCoins();
+      else refreshCoins();
+    }
+    if (!moveTimer && !performing) scheduleMove(queue.length ? 0 : 1600);
   }
 
-  function collectNext() {
-    if (collecting || path.hidden || !queue.length) return;
-    collecting = true;
-    const coin = queue.shift();
-    const bounds = path.getBoundingClientRect();
-    const target = coin.getBoundingClientRect();
-    movePet(
-      (target.left + target.width / 2 - bounds.left) / bounds.width * 100,
-      (target.top + target.height / 2 - bounds.top) / bounds.height * 100
-    );
-
-    function finishPickup() {
-      const coinHadFocus = document.activeElement === coin;
-      coin.hidden = true;
-      collected += 1;
-      pocket.textContent = `金币：${collected}`;
-      setTimeout(() => placeCoin(coin), 650);
-      pet.classList.remove("pet-collecting");
-      pickup.hidden = false;
-      heldCoin.hidden = false;
-      clearTimeout(pickupTimer);
-      pickupTimer = setTimeout(() => {
-        pickup.hidden = true;
-        heldCoin.hidden = true;
-      }, 850);
-      if (coinHadFocus && !path.hidden) (coins.find((item) => !item.hidden && !item.hasAttribute("data-queued")) || pet).focus({ preventScroll: true });
-      setTimeout(() => {
-        collecting = false;
-        collectNext();
-      }, 420);
-    }
-
-    if (reducedMotion.matches) {
-      finishPickup();
-    } else {
-      pet.classList.remove("pet-hopping");
-      pet.classList.add("pet-collecting");
-      setTimeout(finishPickup, 860);
-    }
+  function finishPickup(coin) {
+    const coinHadFocus = document.activeElement === coin;
+    coin.hidden = true;
+    pocket.textContent = `金币：${++collected}`;
+    pickup.hidden = heldCoin.hidden = false;
+    clearTimeout(pickupTimer);
+    pickupTimer = setTimeout(() => { pickup.hidden = heldCoin.hidden = true; }, 700);
+    if (coinHadFocus) (coins.find(c => !c.hidden && !c.hasAttribute("data-queued")) || pet).focus({ preventScroll: true });
+    refreshCoins();
+    scheduleMove(queue.length ? 210 : 1700);
   }
 
   const observer = new MutationObserver(syncPet);
-  observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["class", "data-phone"] });
   observer.observe(intro, { attributes: true, attributeFilter: ["open"] });
   observer.observe(game,{attributes:true,attributeFilter:["open"]});
   observer.observe(miniature,{attributes:true,attributeFilter:["open"]});
@@ -208,22 +294,20 @@
   }
 
   function invite(){
-    if(collecting||queue.length){greet("等我捡完金币！");return}
+    if(queue.length){greet("等我捡完金币！");return}
+    if(approaching)return;
     if(performing){
       const lines=["再摸一下！","要一起敲鼓吗？","今晚我主唱！","♪ 啾——"];
-      greet(lines[stopIndex++%lines.length]);
-      stopIndex%=stops.length;
+      greet(lines[greeting++%lines.length]);
       festival.note(3);
       return;
     }
     festival.note(0);
-    performing=true;
-    world.setAttribute("data-solo","");
-    show.hidden=false;
+    approaching=true;
+    if (!inFlight) scheduleMove(0);
     pet.setAttribute("aria-label","摸摸舞台上的不死");
     mic.setAttribute("aria-label","和不死打招呼");
     mic.title="和不死打招呼";
-    greet("我来唱！你打鼓！");
   }
   pet.addEventListener("click",invite);
   mic.addEventListener("click",invite);
@@ -260,15 +344,14 @@
   };
 
   coins.forEach((coin) => {
-    placeCoin(coin);
     coin.addEventListener("click", () => {
       if (coin.hidden || coin.hasAttribute("data-queued")) return;
       if(song.disabled){greet("唱完就来！");return}
-      if(performing)leaveStage();
+      if(performing || approaching)leaveStage();
       coin.setAttribute("data-queued", "");
       coin.setAttribute("aria-disabled", "true");
       queue.push(coin);
-      collectNext();
+      if (queue.length === 1 && !inFlight) scheduleMove(0);
     });
   });
 })();

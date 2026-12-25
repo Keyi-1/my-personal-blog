@@ -1,5 +1,15 @@
 # Keyi 网站部署与恢复
 
+## 已有站点更新
+
+本版统一了列表与正文的阅读时间。已部署 keyi-music-featured 的站点无需额外数据库升级。若从更早版本更新，请注意下方的首次升级说明。先备份 SQLite 数据库和原代码，再将 keyi-reading-time.tar.gz 解压到 /opt/keyi-site。同步更新 public 和 server，保留现有配置和数据库。无需重新导入文章或创建管理员。
+
+执行 sudo systemctl restart keyi-site 后，用 sudo systemctl is-active keyi-site 检查服务。首次启动会把两首原有 QQ 音乐歌曲加入首页歌单，并将已发布的《你的爱，廉价吗？》设为精选。若未匹配到标题，保留原精选。后续重启不会覆盖手动设置。
+
+登录 /#admin 后，可在「写文章 → 文章管理」选择精选，在「音乐管理」添加、移动或删除歌曲。手机首页点「选歌」可切换曲目。内容导出 JSON 不含首页歌单，请保留 SQLite 完整备份。
+
+以下为首次部署和恢复说明。
+
 面向阿里云 ECS 西南 1（成都）、Ubuntu 24.04 LTS（x86_64）、Node.js 22、Caddy 和 systemd。以下示例使用 `/opt/keyi-site` 存放代码，`/var/lib/keyi-site/site.db` 存放可写数据库。按中国内地流程办理 ICP 备案，通过后再公开网站。 [阿里云备案说明](https://help.aliyun.com/zh/icp-filing/basic-icp-service/getting-started/quick-start-for-icp-filing-for-personal-websites)
 
 ## 1. 确认登录并准备发布包
@@ -89,6 +99,10 @@ curl -fsSI https://keyisme.top/
 用 HTTPS 验证首页、日夜切换、旧文章内的图和数学公式、管理台登录与写入、相册上传、天气和音乐入口。浏览器控制台与 `sudo journalctl -u keyi-site --since '30 min ago'` 可查看报告。服务只记录 CSP 指令名，省略访客 URL、样本和其他正文。`style-src-attr` 保留 KaTeX 和页面动态样式所需的内联样式属性，脚本和样式表均从本站加载。远程 HTTPS 图片和 YouTube 无痕嵌入保留。
 
 确认以上关键操作没有拦截后，将 `/etc/keyi-site.env` 的 `CSP_MODE` 改为 `enforce`，执行 `sudo systemctl restart keyi-site`，重复验收。用 `curl -fsSI https://keyisme.top/` 确认返回 `Content-Security-Policy`。发现兼容性回归时可改回 `report-only`、重启、定位指令后再重新启用。
+
+### 管理台访问
+
+公开页面不展示管理台入口。部署后可收藏 `https://keyisme.top/#admin`，本地运行服务时使用 `http://localhost:3000/#admin`（端口以启动输出为准）。未登录时输入管理员用户名和密码。关闭面板会返回首页并保留登录状态，在共享设备上请点击「退出」。管理地址本身不具备保密性，管理操作仍由服务端验证登录状态和权限。
 
 ## 4. 自动备份和恢复
 

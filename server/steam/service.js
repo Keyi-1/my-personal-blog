@@ -1,4 +1,4 @@
-import { fetchRecentlyPlayedGames, fetchStoreCover, SteamUpstreamError } from "./client.js";
+import { fetchRecentlyPlayedGames, fetchGameArt, fetchStoreCover, SteamUpstreamError } from "./client.js";
 import { getCached, parseCached, saveCached } from "./repository.js";
 
 const MAX_NAME_LENGTH = 160;
@@ -44,7 +44,12 @@ export function createSteamService({ config, fetchImpl, repository = { getCached
           result = await fetchRecentlyPlayedGames({ apiKey: config.steamApiKey, steamId: config.steamId, count: config.steamRecentCount, timeoutMs: config.steamRequestTimeoutMs, fetchImpl });
         } else throw first;
       }
-      const games = await Promise.all(result.games.map(normalizeGame).filter(Boolean).slice(0, config.steamRecentCount).map(async (game) => {
+      const recent = result.games.map(normalizeGame).filter(Boolean).slice(0, config.steamRecentCount);
+      const covers = await fetchGameArt({
+        appids: recent.map(game => game.appid), timeoutMs: config.steamRequestTimeoutMs, fetchImpl
+      }).catch(() => new Map());
+      const games = await Promise.all(recent.map(async (game) => {
+        if (covers.has(game.appid)) return { ...game, ...covers.get(game.appid) };
         try {
           const storeImage = await fetchStoreCover({ appid: game.appid, timeoutMs: config.steamRequestTimeoutMs, fetchImpl });
           return { ...game, imageFallback: game.image, image: storeImage };

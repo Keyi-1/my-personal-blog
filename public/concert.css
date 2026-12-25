@@ -3,7 +3,7 @@
   --concert-height: var(--art-height);
   --concert-center: 50%;
   --spot-offset: .16;
-  --front-row-bottom: max(140px, 17%);
+  --front-row-bottom: max(calc(158px + env(safe-area-inset-bottom)), 17%);
 }
 
 .scene-art-night { overflow: hidden; background: #080d22; }
@@ -109,17 +109,15 @@
 @keyframes concert-haze { 0%, 39% { opacity: 0; transform: translateX(-8%); } 56%, 70% { opacity: .53; } 93%, 100% { opacity: 0; transform: translateX(10%); } }
 
 .scene-world .world-coin {
-  --coin-jitter: clamp(0px, 7.3cqw - 23.5px, 24px);
   z-index: 4;
-  left: calc(var(--coin-x) + var(--coin-jitter) * var(--coin-nudge));
-  bottom: var(--front-row-bottom);
+  left: var(--coin-x);
+  bottom: calc(var(--front-row-bottom) + var(--coin-lift, 0px));
   translate: -50% 50%;
 }
 .scene-world .world-coin span { width: 47%; height: 55%; animation-delay: calc(-1.2s * (1 + var(--coin-nudge))); }
-.scene-world .world-coin[data-queued] span { animation-play-state: paused; }
-.scene-world .pet-path { inset: auto 9% calc(var(--front-row-bottom) - 15px); height: 54px; }
-.scene-world .pet-position { top: var(--pet-y, 66%); width: clamp(45px, 6vw, 73px); transition-duration: .86s; }
-.world-pet.pet-collecting img { animation: pet-hop .86s ease both; }
+.scene-world .world-coin[data-queued] span { animation-play-state: paused; outline: 1px solid #fff0ab; outline-offset: 5px; }
+.scene-world .pet-path { inset: 0; }
+.scene-world .pet-position { top: calc(100% - var(--front-row-bottom)); width: clamp(45px, 6vw, 73px); transition: top .52s cubic-bezier(.3,0,.24,1), width .52s ease; }
 .pet-held-coin { position: absolute; left: 50%; top: 71%; width: 9px; height: 10px; transform: translateX(-50%); border: 1px solid #fdf1a0; border-radius: 50%; background: #f4cb50; box-shadow: 0 0 6px #ffc147; }
 .pet-held-coin:not([hidden]) { animation: pet-pocket-coin .46s ease-in both; }
 @keyframes pet-pocket-coin { 0%, 58% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .35; } }
@@ -127,9 +125,6 @@
 .pet-pickup:not([hidden]) { animation: pickup-rise .85s ease-out both; }
 @keyframes pickup-rise { 0% { opacity: 0; transform: translate(-50%, 5px); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -15px); } }
 
-.concert-player { margin-top: 16px; }
-.concert-player iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #0b0d17; }
-.concert-player a { margin-top: 8px; text-decoration: underline; }
 
 @media (orientation: portrait) {
   .scene-home { --concert-width: 137cqw; --concert-height: 77.1cqw; --concert-center: 47%; }
@@ -138,10 +133,9 @@
   .scene-art-night::after { position: absolute; content: ""; inset: auto 0 calc(var(--front-row-bottom) + 24px); height: 18px; border-block: 1px solid #4178886b; background: linear-gradient(180deg, #1f3346a3 3px, transparent 4px 78%, #0a1424 80%), repeating-linear-gradient(90deg, transparent 0 52px, #172a3c 53px 58px); }
 }
 @media (max-height: 510px) {
-  .scene-home { --front-row-bottom: 108px; }
-  .scene-world .pet-path { height: 36px; }
+  .scene-home { --front-row-bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-world .pet-position { transition: none; }
-  .world-pet.pet-collecting img, .pet-pickup:not([hidden]), .pet-held-coin:not([hidden]) { animation: none; }
+  .pet-pickup:not([hidden]), .pet-held-coin:not([hidden]) { animation: none; }
 }

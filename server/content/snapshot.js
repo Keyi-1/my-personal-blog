@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { db } from "../db.js";
-import { albumCaption, cleanPhoto, decodePhoto } from "./album-image.js";
+import { restoreSummerSong } from "./summer-song.js";
+import { albumDetails, cleanPhoto, decodePhoto } from "./album-image.js";
 import { validatePost, validateTodo, validateRoomTitles, validateWeatherSettings, validationError } from "./validation.js";
 
 const kinds = ["books", "films"];
@@ -16,7 +17,7 @@ const readContent = db.transaction(() => ({
     WHERE deleted_at IS NULL ORDER BY sort_order, due_date, id`).all().map((row) => ({ ...row, done: Boolean(row.done) })),
   roomRecommendations: Object.fromEntries(db.prepare("SELECT kind, titles_json FROM room_recommendations ORDER BY kind").all()
     .map(({ kind, titles_json: titles }) => [kind, JSON.parse(titles)])),
-  album: db.prepare("SELECT id, caption, mime_type AS mime, image, normalized FROM room_album_photos ORDER BY id").all(),
+  album: db.prepare("SELECT id, caption, month, location, mime_type AS mime, image, normalized FROM room_album_photos ORDER BY id").all(),
   weather: db.prepare("SELECT label, latitude, longitude FROM weather_settings WHERE id = 1").get() ?? null
 }));
 
@@ -25,7 +26,7 @@ export async function exportContent() {
   const album = [];
   for (const photo of content.album) {
     const clean = photo.normalized ? photo : await cleanPhoto(photo.mime, photo.image);
-    album.push({ id: photo.id, caption: photo.caption, image: `data:${clean.mime};base64,${clean.image.toString("base64")}` });
+    album.push({ id: photo.id, caption: photo.caption, month: photo.month, location: photo.location, image: `data:${clean.mime};base64,${clean.image.toString("base64")}` });
   }
   return { schemaVersion: 2, exportedAt: new Date().toISOString(), ...content, album };
 }
@@ -68,9 +69,9 @@ export async function normalizeSnapshot(payload) {
   for (const photo of album) {
     if (!record(photo) || !Number.isSafeInteger(photo.id) || photo.id < 1 || photoIds.has(photo.id)) throw validationError("照片 ID 无效或重复");
     photoIds.add(photo.id);
-    const caption = albumCaption(photo.caption);
+    const details = albumDetails(photo);
     const { mime, image } = await decodePhoto(photo.image);
-    snapshot.album.push({ id: photo.id, caption, mime, image });
+    snapshot.album.push({ id: photo.id, ...details, mime, image });
   }
   return snapshot;
 }
@@ -82,7 +83,7 @@ const existingExtras = db.prepare(`SELECT EXISTS(SELECT 1 FROM room_recommendati
 const insertPost = db.prepare(`INSERT INTO posts (id,title,excerpt,body,published_on,status,is_featured,sort_order,media_json,created_at,updated_at)
   VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
 const insertTodo = db.prepare("INSERT INTO todos (id,text,due_date,done,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,?)");
-const insertPhoto = db.prepare("INSERT INTO room_album_photos (id, caption, mime_type, image, normalized) VALUES (?, ?, ?, ?, 1)");
+const insertPhoto = db.prepare("INSERT INTO room_album_photos (id, caption, month, location, mime_type, image, normalized) VALUES (?, ?, ?, ?, ?, ?, 1)");
 const insertWeather = db.prepare("INSERT INTO weather_settings (id, label, latitude, longitude) VALUES (1, ?, ?, ?)");
 const setRoom = db.prepare("UPDATE room_recommendations SET titles_json = ?, version = version + 1 WHERE kind = ?");
 const recordImport = db.prepare(`INSERT INTO content_imports (source_sha256,schema_version,post_count,todo_count,imported_by,imported_at)
@@ -101,10 +102,11 @@ const importTransaction = db.transaction((snapshot, digest, { dryRun, importedBy
   const timestamp = new Date().toISOString();
   for (const post of posts) insertPost.run(post.id, post.title, post.excerpt, post.body, post.publishedOn, post.status,
     Number(post.featured), post.sortOrder, JSON.stringify(post.media), timestamp, timestamp);
+  db.exec(restoreSummerSong);
   for (const todo of todos) insertTodo.run(todo.id, todo.text, todo.dueDate, Number(todo.done), todo.sortOrder, timestamp, timestamp);
   if (schemaVersion === 2) {
     for (const kind of kinds) setRoom.run(JSON.stringify(roomRecommendations[kind]), kind);
-    for (const photo of album) insertPhoto.run(photo.id, photo.caption, photo.mime, photo.image);
+    for (const photo of album) insertPhoto.run(photo.id, photo.caption, photo.month, photo.location, photo.mime, photo.image);
     if (weather) insertWeather.run(weather.label, weather.latitude, weather.longitude);
   }
   recordImport.run(digest, schemaVersion, posts.length, todos.length, importedBy ?? null, timestamp);

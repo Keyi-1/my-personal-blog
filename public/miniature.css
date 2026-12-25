@@ -78,24 +78,17 @@ body:has(#miniature[open]) #scene-panel::backdrop { background:#12102255; backdr
 .room-window-effects::before, .room-window-effects::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   transition: opacity 2s;
-  mask-image: linear-gradient(90deg, black 48%, transparent 48% 52%, black 52% 85%, transparent 85% 88%, black 88%),
-    linear-gradient(black 47%, transparent 47% 51%, black 51%);
-  mask-composite: intersect;
 }
 .room-window-effects::before {
   background: linear-gradient(#834486af,#ff876fd9 44%,#ffce76a6 65%,transparent);
   opacity: var(--dusk,0);
 }
 .room-window-effects::after {
-  background: radial-gradient(circle at 31% 23%,#fffbe3 0 5%,#b2d6ff70 5.5%, transparent 16%),
-    radial-gradient(circle at 13% 12%,white 0 1px,transparent 1.5px),
-    radial-gradient(circle at 66% 21%,white 0 1px,transparent 1.5px),
-    radial-gradient(circle at 76% 6%,white 0 1px,transparent 1.5px),
-    linear-gradient(#101738,#344873eb 40%,#19264696 69%,#12223e66);
+  background: url("assets/iroha-moonlight.svg") center / 100% 100% no-repeat;
   opacity: var(--night,0);
 }
-.scene-home:not([data-weather="clear"]) .room-window-effects::after {
-  background: linear-gradient(#111832e0,#34456db5 46%,#18244566);
+body:not(.dark) .scene-home[data-after-sunset] .scene-shade {
+  background: linear-gradient(90deg, #e8ecff40, transparent 32%), linear-gradient(0deg, #17173242, transparent 25%);
 }
 .room-painting, .scene-room {
   filter: brightness(calc(1 - var(--night,0) * .32)) sepia(calc(var(--dusk,0) * .32));

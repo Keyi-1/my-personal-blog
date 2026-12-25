@@ -430,7 +430,7 @@ const ArticleMusic = (() => {
     ["timeupdate", "durationchange", "loadedmetadata"].forEach((event) => audio.addEventListener(event, () => updateTime()));
     audio.addEventListener("seeked", () => updateTime(true));
 
-    return { setTracks, update, shownTrack, revealLyric: () => scrollToLyric(controls.lyrics.children[activeLyric], true) };
+    return { setTracks, update, revealLyric: () => scrollToLyric(controls.lyrics.children[activeLyric], true) };
   }
 
   const view = byId("article-view");
@@ -652,7 +652,7 @@ const ArticleMusic = (() => {
   }
 
   function scheduleFade() {
-    if (frame || view.hidden) return;
+    if (frame || view.hidden || matchMedia("(max-width: 760px)").matches) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (view.hidden) return;
@@ -675,102 +675,130 @@ const ArticleMusic = (() => {
     preview.changed();
   }
 
-  const musicRoomTracks = [
-    {
-      title: "Ex-Otogibanashi",
-      artist: "月见八千代",
-      videoId: "qbT7bBYz5YA",
-      source: "https://y.qq.com/n/ryqq/songDetail/003VRUnS4Pt7XV"
-    },
-    {
-      title: "ray 超かぐや姫！Version",
-      artist: "辉夜 & 月见八千代",
-      videoId: "356MRZ6P5h0",
-      source: "https://y.qq.com/n/ryqq/songDetail/0014t6LS3L9DYp"
-    }
-  ].map(({ source, title, artist, videoId }) => ({ ...parseTrack(source, title, artist), videoId }));
+  let musicRoomTracks = [];
+  let roomRevision = 0;
+  let emptyTitle = "正在读取歌单…";
+  const chooser = byId("phone-choose");
+  const queue = byId("phone-queue");
   const musicRoom = byId("music");
-  const roomVideo = byId("concert-video");
-  const roomVideoPanel = byId("concert-player");
-  const roomVideoButton = byId("music-room-video");
-  const roomSequence = byId("music-room-sequence");
-  const roomSource = byId("music-room-source");
-  const roomState = byId("music-room-state");
   const roomPlaylist = new Playlist(byId("music-room-audio"), updateMusicRoom);
   const roomConsole = createMusicConsole(byId("music-room-console"), roomPlaylist, {
     select: selectRoomTrack,
-    toggle() {
-      hideRoomVideo();
-      roomPlaylist.togglePlayback();
-    }
+    toggle: () => roomPlaylist.togglePlayback()
   });
 
   function updateMusicRoom() {
     roomConsole.update();
-    const track = roomConsole.shownTrack();
-    if (track) roomSource.href = track.source;
-    roomSequence.setAttribute("aria-pressed", roomPlaylist.follow);
-    const state = roomPlaylist.state;
-    const previewPlaying = state === "正在播放" && track?.status === "preview";
-    roomState.textContent = roomVideoPanel.hidden ? (previewPlaying ? "正在试听" : state) : "官方 MV 已打开";
+    const track = roomPlaylist.current || roomPlaylist.last || musicRoomTracks[0];
+    const title = track ? trackTitle(track) : emptyTitle;
+    document.querySelector(".phone-track b").textContent = title;
+    document.querySelector(".phone-track small").textContent = track?.artist || track?.provider || "";
+    if (!track) byId("music-room-console").querySelector(".article-song-copy strong").textContent = title;
+    byId("phone-play").disabled = !track;
+    const art = document.querySelector(".phone-track img");
+    const cover = track?.cover || "assets/music-thumb.webp";
+    if (art.getAttribute("src") !== cover) art.src = cover;
+    const current = musicRoomTracks.indexOf(track);
+    queue.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    queue.children[current]?.setAttribute("aria-current", "true");
+    const playing = Boolean(roomPlaylist.current && !roomPlaylist.paused);
+    byId("phone-play").setAttribute("aria-pressed", playing);
+    byId("phone-play").setAttribute("aria-label", playing ? "暂停音乐" : "播放音乐");
   }
 
-  function hideRoomVideo() {
-    if (roomVideoPanel.hidden) return;
-    roomVideoPanel.hidden = true;
-    roomVideo.removeAttribute("src");
-    roomVideoButton.setAttribute("aria-expanded", "false");
-    roomVideoButton.textContent = "播放官方 MV";
-  }
-
-  function setRoomQueue(track) {
-    roomPlaylist.queue = roomPlaylist.follow && track ? musicRoomTracks.slice(musicRoomTracks.indexOf(track) + 1) : [];
+  function toggleHomeMusic() {
+    if (!musicRoomTracks.length) return;
+    if (!roomPlaylist.current) {
+      roomConsole.setTracks(musicRoomTracks);
+      selectRoomTrack(roomPlaylist.last || musicRoomTracks[0]);
+    } else roomPlaylist.togglePlayback();
   }
 
   function selectRoomTrack(track) {
-    hideRoomVideo();
     stopPreview();
-    if (track !== roomPlaylist.current) setRoomQueue(track);
     roomPlaylist.select(track);
   }
 
-  function openMusicRoom() {
+  function setRoomTracks(tracks) {
+    roomRevision++;
+    const old = new Map(musicRoomTracks.map(track => [track.id, track]));
+    musicRoomTracks = tracks.map(({ id, source, title, artist }) => {
+      const previous = old.get(id);
+      return previous?.source === source ? previous : { ...parseTrack(source, title, artist), id };
+    });
+    const active = roomPlaylist.current || roomPlaylist.last;
+    if (active && !musicRoomTracks.includes(active)) roomPlaylist.reset();
+    emptyTitle = "歌单暂无歌曲";
     roomConsole.setTracks(musicRoomTracks);
+    queue.replaceChildren(...musicRoomTracks.map(track => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = [trackTitle(track), track.artist].filter(Boolean).join(" · ");
+      button.onclick = () => {
+        queue.hidden = true;
+        chooser.setAttribute("aria-expanded", "false");
+        chooser.focus({ preventScroll: true });
+        selectRoomTrack(track);
+      };
+      return button;
+    }));
+    if (!musicRoomTracks.length) queue.textContent = emptyTitle;
     updateMusicRoom();
-    loadTrackInfo(musicRoomTracks[0], updateMusicRoom);
-    window.lucide?.createIcons();
+    if (!musicRoom.hidden) loadTrackInfo(musicRoomTracks[0], updateMusicRoom);
   }
 
+  chooser.onclick = () => {
+    queue.hidden = !queue.hidden;
+    chooser.setAttribute("aria-expanded", String(!queue.hidden));
+    if (!queue.hidden) refreshRoomTracks();
+  };
+
+  function roomTrackInput(fields) {
+    const { source, title, artist } = parseTrack(fields.get("source"), fields.get("title"), fields.get("artist"));
+    if (!source.startsWith("https://")) throw new Error("请使用单曲分享链接或 HTTPS 音频直链。");
+    if (!title) throw new Error("请填写歌名。");
+    const video = fields.get("video").trim();
+    let videoId = video;
+    if (video && URL.canParse(video)) {
+      const url = new URL(video);
+      if (url.hostname === "youtu.be") videoId = url.pathname.slice(1);
+      else if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(url.hostname)) {
+        videoId = url.searchParams.get("v") || url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1];
+      }
+    }
+    if (video && !/^[\w-]{11}$/.test(videoId || "")) throw new Error("请填写有效的 YouTube 链接或 11 位视频 ID，也可以留空。");
+    return { source, title, artist, videoId };
+  }
+
+  async function refreshRoomTracks() {
+    const revision = ++roomRevision;
+    try {
+      const response = await fetch("/api/music-room");
+      if (!response.ok) throw new Error("歌单加载失败");
+      const { tracks } = await response.json();
+      if (revision === roomRevision) setRoomTracks(tracks);
+    } catch (error) {
+      if (revision !== roomRevision || musicRoomTracks.length) return;
+      emptyTitle = "歌单暂时无法加载";
+      queue.textContent = emptyTitle;
+      updateMusicRoom();
+    }
+  }
+
+  function openMusicRoom() {
+    updateMusicRoom();
+    window.lucide?.createIcons();
+    refreshRoomTracks();
+  }
+
+  const phoneLayout = matchMedia("(max-width: 760px)");
+  phoneLayout.addEventListener("change", () => { if (phoneLayout.matches) refreshRoomTracks(); });
+  if (phoneLayout.matches) refreshRoomTracks();
+
   function closeMusicRoom() {
-    hideRoomVideo();
     roomPlaylist.reset();
     updateMusicRoom();
   }
-
-  roomSequence.addEventListener("click", () => {
-    roomPlaylist.follow = !roomPlaylist.follow;
-    setRoomQueue(roomPlaylist.current);
-    updateMusicRoom();
-  });
-
-  roomVideoButton.addEventListener("click", () => {
-    if (!roomVideoPanel.hidden) {
-      hideRoomVideo();
-      updateMusicRoom();
-      return;
-    }
-    const track = roomConsole.shownTrack();
-    if (!track) return;
-    stopPreview();
-    roomPlaylist.pause();
-    roomVideo.title = `官方 MV · ${trackTitle(track)}`;
-    roomVideo.src = `https://www.youtube-nocookie.com/embed/${track.videoId}?autoplay=1&rel=0`;
-    byId("concert-video-link").href = `https://www.youtube.com/watch?v=${track.videoId}`;
-    roomVideoPanel.hidden = false;
-    roomVideoButton.setAttribute("aria-expanded", "true");
-    roomVideoButton.textContent = "关闭官方 MV";
-    updateMusicRoom();
-  });
 
   expand.addEventListener("click", () => togglePanel(panelBody.hidden));
   wideLayout.addEventListener("change", () => { if (article) togglePanel(wideLayout.matches); });
@@ -825,5 +853,5 @@ const ArticleMusic = (() => {
     }
   });
 
-  return { renderCards, leave, mount, stopPreview, openMusicRoom, closeMusicRoom };
+  return { renderCards, leave, mount, stopPreview, openMusicRoom, closeMusicRoom, roomTrackInput, setRoomTracks, toggleHomeMusic, updateMusicRoom };
 })();

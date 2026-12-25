@@ -1,4 +1,7 @@
 import rateLimit from "express-rate-limit";
+import express from "express";
+import { db } from "../db.js";
+import { requireAdmin, requireCsrf, sameOrigin } from "../auth/middleware.js";
 import { registerLocalQQAdmin, resolveLocalQQ } from "./qq-music-local.js";
 
 const qqHosts = new Set(["y.qq.com", "i.y.qq.com", "i2.y.qq.com", "c.y.qq.com", "c6.y.qq.com"]);
@@ -209,6 +212,62 @@ async function resolveNetease({ id }, signal) {
 
 export function registerArticleMusic(app) {
   registerLocalQQAdmin(app);
+  const list = db.prepare("SELECT id, source, title, artist, video_id AS videoId, position FROM music_room_tracks ORDER BY position DESC, id DESC");
+  const tracks = () => list.all().map(({ position, ...track }) => track);
+  const guard = [requireAdmin, requireCsrf, sameOrigin, express.json({ limit: "8kb", inflate: false })];
+  app.get("/api/music-room", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ tracks: tracks() });
+  });
+  const setPosition = db.prepare("UPDATE music_room_tracks SET position = ? WHERE id = ?");
+  const move = db.transaction(({ id, source, direction }) => {
+    const rows = list.all();
+    const index = rows.findIndex(row => row.id === id && row.source === source);
+    if (index < 0) return false;
+    const other = rows[index + (direction === "up" ? -1 : 1)];
+    if (other) {
+      setPosition.run(other.position, id);
+      setPosition.run(rows[index].position, other.id);
+    }
+    return true;
+  });
+  const missing = res => res.status(404).json({ error: { code: "TRACK_NOT_FOUND", message: "歌曲已移除，请刷新歌单。" } });
+  app.patch("/api/admin/music-room", guard, (req, res) => {
+    const { direction } = req.body || {};
+    if (direction === "newest") db.prepare("UPDATE music_room_tracks SET position = id").run();
+    else if (!["up", "down"].includes(direction)) return res.status(400).json({ error: { code: "INVALID_ORDER", message: "排序方式无效。" } });
+    else if (!move(req.body)) return missing(res);
+    res.json({ tracks: tracks() });
+  });
+  app.delete("/api/admin/music-room/:id", guard, (req, res) => {
+    const id = Number(req.params.id);
+    const source = req.body?.source;
+    if (!Number.isSafeInteger(id) || typeof source !== "string" ||
+        !db.prepare("DELETE FROM music_room_tracks WHERE id = ? AND source = ?").run(id, source).changes) return missing(res);
+    res.json({ tracks: tracks() });
+  });
+  app.post("/api/admin/music-room", guard, (req, res) => {
+    const { source, title, artist = "", videoId = "" } = req.body || {};
+    const invalid = message => res.status(400).json({ error: { code: "INVALID_TRACK", message } });
+    if (typeof title !== "string" || !title.trim() || title.length > 120 ||
+        typeof artist !== "string" || artist.length > 120) return invalid("请填写歌名，歌名和歌手各限 120 字。");
+    if (typeof videoId !== "string" || (videoId && !/^[\w-]{11}$/.test(videoId))) return invalid("请检查 YouTube 视频 ID。");
+    if (typeof source !== "string" || source.length > 2048 || !/^https:\/\//i.test(source) || !URL.canParse(source)) {
+      return invalid("请填写单曲分享链接或 HTTPS 音频直链。");
+    }
+    const url = new URL(source);
+    if (url.username || url.password || url.href.length > 2048) return invalid("请检查歌曲链接。");
+    const share = parseShare(url.href);
+    const id = share?.mid || share?.id;
+    const key = id ? `${share.provider}:${id}` : url.href;
+    const duplicate = () => res.status(409).json({ error: { code: "DUPLICATE_TRACK", message: "这首歌已经在歌单里了。" } });
+    const track = { source: url.href, title: title.trim(), artist: artist.trim(), videoId };
+    const result = db.prepare(`INSERT INTO music_room_tracks (id, track_key, source, title, artist, video_id, position)
+      SELECT MAX(0, COALESCE(MAX(id), 0)) + 1, @key, @source, @title, @artist, @videoId,
+             MAX(0, COALESCE(MAX(position), 0)) + 1 FROM music_room_tracks WHERE true
+      ON CONFLICT(track_key) DO NOTHING`).run({ key, ...track });
+    if (!result.changes) return duplicate();
+    res.status(201).json({ track: { id: result.lastInsertRowid, ...track }, tracks: tracks() });
+  });
   app.get("/api/article-song-info", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
     const input = req.query.url;
     const share = typeof input === "string" && input.length <= 2048 && parseShare(input);

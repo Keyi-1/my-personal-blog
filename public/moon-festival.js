@@ -187,7 +187,6 @@
     sparks(e.currentTarget,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
   });
   byId("concert-cue").addEventListener("click",()=>{if(unlocked())sparks(byId("home"))});
-  byId("concert-shortcut").addEventListener("click",()=>{if(unlocked()&&document.body.classList.contains("dark"))sparks(byId("home"))});
   window.MoonFestival={
     note(i){prepare();tone(i)},
     drum(i){

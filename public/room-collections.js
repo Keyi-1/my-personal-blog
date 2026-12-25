@@ -29,40 +29,132 @@
     let content;
     let busy = false;
 
-    function photoCard(photo, editing) {
+    let index = 0;
+    let editingId = null;
+    const view = section.querySelector(".album-view");
+    const modify = section.querySelector("[data-photo-edit]");
+    const remove = section.querySelector("[data-photo-remove]");
+
+    function placePhoto(photo) {
+      const photos = content.photos.filter(item => item.id !== photo.id);
+      photos.push(photo);
+      photos.sort((a, b) => (b.month || "").localeCompare(a.month || "") || b.id - a.id);
+      content.photos = photos;
+      index = photos.indexOf(photo);
+    }
+
+    function photoCard(photo, i) {
       const item = document.createElement("li");
-      item.className = "room-album-photo";
-      const link = document.createElement("a");
-      link.href = `${endpoint}/${encodeURIComponent(photo.id)}`;
-      link.target = "_blank";
-      link.rel = "noopener";
+      item.dataset.frame = String(i + 1);
       const image = document.createElement("img");
-      image.src = link.href;
-      image.alt = photo.caption || "查看相册照片";
+      image.alt = photo.caption || "第 " + (i + 1) + " 张照片";
       image.loading = "lazy";
-      link.append(image);
-      item.append(link);
-      if (photo.caption) {
-        const caption = document.createElement("p");
-        caption.textContent = photo.caption;
-        item.append(caption);
-      }
-      if (editing) {
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "text-button";
-        remove.textContent = "移除照片";
-        remove.addEventListener("click", () => {
-          if (!authState.authenticated || busy || !window.confirm("确定从纪念相册移除这张照片吗？")) return;
-          run(async () => {
-            await apiFetch(link.pathname, { method: "DELETE" });
-            content.photos = content.photos.filter((item) => item.id !== photo.id);
-            status.textContent = "照片已移除。";
-          });
-        });
-        item.append(remove);
-      }
+      image.draggable = false;
+      image.src = endpoint + "/" + photo.id;
+      image.addEventListener("click", () => {
+        if (i !== index) move(i);
+      });
+      item.append(image);
       return item;
+    }
+
+    function select(i) {
+      index = i;
+      const photo = content.photos[i];
+      const [year, month] = photo.month?.split("-") || [];
+      view.querySelector(".album-date").textContent = month ? year + " 年 " + month + " 月" : "第 " + (i + 1) + " 帧";
+      view.querySelector(".album-place").hidden = !photo.location;
+      view.querySelector(".album-place span").textContent = photo.location || "";
+      view.querySelector(".album-caption").textContent = photo.caption;
+      view.querySelector(".album-count").textContent = (i + 1) + " / " + content.photos.length;
+      const [prev, next] = view.querySelectorAll("button");
+      prev.disabled = i === 0;
+      next.disabled = i === content.photos.length - 1;
+      view.querySelector(".album-hint").hidden = content.photos.length === 1;
+      list.querySelector("[aria-current]")?.removeAttribute("aria-current");
+      list.children[i].setAttribute("aria-current", "true");
+      const strip = view.querySelector("#phone-photos");
+      strip.querySelector("[aria-current]")?.removeAttribute("aria-current");
+      const selected = strip.children[i];
+      selected.setAttribute("aria-current", "true");
+      if (strip.clientWidth) strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+    }
+
+    function move(i, smooth = true) {
+      if (!content?.photos.length || !list.clientWidth) return;
+      const target = Math.max(0, Math.min(i, list.children.length - 1));
+      const item = list.children[target];
+      const animate = smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      list.scrollTo({
+        left: item.offsetLeft + (item.offsetWidth - list.clientWidth) / 2,
+        behavior: animate ? "smooth" : "instant"
+      });
+      if (!animate && target !== index) select(target);
+    }
+
+    function openEditor(photo) {
+      if (busy || !authState.authenticated) return;
+      editingId = photo?.id ?? null;
+      form.hidden = false;
+      edit.hidden = modify.hidden = true;
+      status.textContent = "";
+      form.reset();
+      const file = form.elements.photo;
+      file.disabled = file.parentElement.hidden = Boolean(photo);
+      remove.hidden = !photo;
+      form.querySelector("[data-photo-mode]").textContent = photo ? "编辑第 " + (index + 1) + " 帧" : "添加照片";
+      submit.textContent = photo ? "保存资料" : "上传照片";
+      for (const name of ["month", "location", "caption"]) form.elements[name].value = photo?.[name] || "";
+      (photo ? form.elements.month : file).focus();
+      form.scrollIntoView({ block: "nearest" });
+    }
+
+    if (album) {
+      const [prev, next] = view.querySelectorAll("button");
+      prev.onclick = () => move(index - 1);
+      next.onclick = () => move(index + 1);
+      list.addEventListener("scroll", () => {
+        if (!list.clientWidth || list.children.length < 2) return;
+        const step = list.children[1].offsetLeft - list.children[0].offsetLeft;
+        const i = Math.max(0, Math.min(list.children.length - 1, Math.round(list.scrollLeft / step)));
+        if (index !== i) select(i);
+      });
+      new ResizeObserver(() => move(index, false)).observe(list);
+      let distance = 0, last = 0, cooldown = 0;
+      view.addEventListener("wheel", event => {
+        if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+            || !form.hidden || list.children.length < 2) return;
+        const now = performance.now();
+        const direction = Math.sign(event.deltaY);
+        if (!list.children[index + direction] && now > cooldown) return;
+        event.preventDefault();
+        if (now - last > 160 || Math.sign(distance) !== direction) distance = 0;
+        last = now;
+        if (now < cooldown) return;
+        distance += event.deltaY * (event.deltaMode ? 20 : 1);
+        if (Math.abs(distance) < 32) return;
+        distance = 0;
+        cooldown = now + 320;
+        move(index + direction);
+      }, { passive: false });
+      section.closest("dialog").addEventListener("keydown", event => {
+        if (section.hidden || !form.hidden || event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        if (list.contains(document.activeElement)) list.focus({ preventScroll: true });
+        move(index + (event.key === "ArrowLeft" ? -1 : 1));
+      });
+      modify.onclick = () => openEditor(content.photos[index]);
+      remove.onclick = () => {
+        if (busy || !authState.authenticated || !editingId || !confirm("确定移除正在编辑的照片吗？")) return;
+        const id = editingId;
+        run(async () => {
+          await apiFetch(endpoint + "/" + id, { method: "DELETE" });
+          content.photos = content.photos.filter(photo => photo.id !== id);
+          form.hidden = true;
+          status.textContent = "照片已移除。";
+        });
+      };
     }
 
     function render() {
@@ -73,7 +165,20 @@
       edit.hidden = !authState.authenticated || !content || !form.hidden;
       if (!content) return;
       if (album) {
-        list.replaceChildren(...content.photos.map((photo) => photoCard(photo, !form.hidden)));
+        view.hidden = !content.photos.length;
+        modify.hidden = edit.hidden || view.hidden;
+        list.replaceChildren(...content.photos.map(photoCard));
+        view.querySelector("#phone-photos").replaceChildren(...Array.from(list.children, (frame, i) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.append(frame.firstChild.cloneNode());
+          button.onclick = () => move(i);
+          return button;
+        }));
+        if (!view.hidden) {
+          select(Math.min(index, content.photos.length - 1));
+          move(index, false);
+        }
       } else {
         list.replaceChildren(...content.titles.map((title) => {
           const item = document.createElement("li");
@@ -96,6 +201,7 @@
       } finally {
         busy = submit.disabled = edit.disabled = false;
         render();
+        if (album && !section.hidden && form.hidden) section.closest(".scene-panel-content").scrollTop = 0;
       }
     }
 
@@ -106,6 +212,7 @@
         render();
         return;
       }
+      index = 0;
       if (location.protocol === "file:") {
         status.textContent = "请启动本地网站服务后，再从浏览器访问这个窗口。";
         return;
@@ -121,10 +228,11 @@
 
     edit.addEventListener("click", () => {
       if (!authState.authenticated || !content || busy) return;
+      if (album) return openEditor();
       form.hidden = false;
       status.textContent = "";
-      const field = form.elements.namedItem(album ? "photo" : "titles");
-      if (!album) field.value = content.titles.join("\n");
+      const field = form.elements.titles;
+      field.value = content.titles.join("\n");
       render();
       field.focus();
     });
@@ -140,18 +248,25 @@
       if (!authState.authenticated || !content) return;
       const fields = new FormData(form);
       run(async () => {
-        status.textContent = album ? "正在上传…" : "正在保存…";
+        status.textContent = "正在保存…";
         if (album) {
-          const image = await prepareAlbumPhoto(fields.get("photo"));
-          const { photo } = await apiFetch(endpoint, { method: "POST", body: JSON.stringify({ image, caption: fields.get("caption") }) });
-          content.photos.unshift(photo);
+          const details = { caption: fields.get("caption"), month: fields.get("month"), location: fields.get("location") };
+          if (editingId) {
+            const { photo } = await apiFetch(endpoint + "/" + editingId, { method: "PUT", body: JSON.stringify(details) });
+            placePhoto(photo);
+          } else {
+            const image = await prepareAlbumPhoto(fields.get("photo"));
+            const { photo } = await apiFetch(endpoint, { method: "POST", body: JSON.stringify({ image, ...details }) });
+            placePhoto(photo);
+          }
+          form.hidden = true;
         } else {
           const titles = fields.get("titles").split(/\r?\n/).map((title) => title.trim()).filter(Boolean);
           content = await apiFetch(endpoint, { method: "PUT", body: JSON.stringify({ titles, version: content.version }) });
           form.hidden = true;
         }
         form.reset();
-        status.textContent = album ? "照片已上传。" : "清单已保存。";
+        status.textContent = album ? "照片已保存。" : "清单已保存。";
       });
     });
 

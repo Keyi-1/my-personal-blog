@@ -1,6 +1,6 @@
 import express from "express";
 import { db } from "../db.js";
-import { albumCaption, cleanPhoto, decodePhoto } from "./album-image.js";
+import { albumDetails, cleanPhoto, decodePhoto } from "./album-image.js";
 import { validateRoomTitles } from "./validation.js";
 import { requireAdmin, requireCsrf, sameOrigin } from "../auth/middleware.js";
 
@@ -8,9 +8,10 @@ const router = express.Router();
 const guard = [requireAdmin, requireCsrf, sameOrigin];
 const getRecommendation = db.prepare("SELECT titles_json, version FROM room_recommendations WHERE kind = ?");
 const updateRecommendation = db.prepare("UPDATE room_recommendations SET titles_json = ?, version = version + 1 WHERE kind = ? AND version = ?");
-const listPhotos = db.prepare("SELECT id, caption FROM room_album_photos ORDER BY id DESC");
+const listPhotos = db.prepare("SELECT id, caption, month, location FROM room_album_photos ORDER BY month DESC, id DESC");
 const getPhoto = db.prepare("SELECT mime_type, image, normalized FROM room_album_photos WHERE id = ?");
-const addPhoto = db.prepare("INSERT INTO room_album_photos (caption, mime_type, image, normalized) VALUES (?, ?, ?, 1)");
+const addPhoto = db.prepare("INSERT INTO room_album_photos (caption, month, location, mime_type, image, normalized) VALUES (?, ?, ?, ?, ?, 1)");
+const updatePhoto = db.prepare("UPDATE room_album_photos SET caption = ?, month = ?, location = ? WHERE id = ?");
 const normalizePhoto = db.prepare("UPDATE room_album_photos SET mime_type = ?, image = ?, normalized = 1 WHERE id = ? AND normalized = 0");
 const removePhoto = db.prepare("DELETE FROM room_album_photos WHERE id = ?");
 
@@ -66,10 +67,24 @@ router.get("/album/:id", async (req, res, next) => {
 
 router.post("/album", guard, async (req, res, next) => {
   try {
-    const caption = albumCaption(req.body?.caption ?? "");
+    const details = albumDetails(req.body ?? {});
     const photo = await decodePhoto(req.body?.image);
-    const result = addPhoto.run(caption, photo.mime, photo.image);
-    res.status(201).json({ photo: { id: result.lastInsertRowid, caption } });
+    const result = addPhoto.run(details.caption, details.month, details.location, photo.mime, photo.image);
+    res.status(201).json({ photo: { id: result.lastInsertRowid, ...details } });
+  } catch (error) {
+    if (error.code === "VALIDATION_ERROR") return fail(res, error.status, error.code, error.message);
+    next(error);
+  }
+});
+
+router.put("/album/:id", guard, (req, res, next) => {
+  try {
+    if (typeof req.body?.caption !== "string") return fail(res, 400, "VALIDATION_ERROR", "缺少照片说明");
+    const details = albumDetails(req.body);
+    if (!validPhotoId(req.params.id) || !updatePhoto.run(details.caption, details.month, details.location, req.params.id).changes) {
+      return fail(res, 404, "NOT_FOUND", "照片不存在");
+    }
+    res.json({ photo: { id: Number(req.params.id), ...details } });
   } catch (error) {
     if (error.code === "VALIDATION_ERROR") return fail(res, error.status, error.code, error.message);
     next(error);

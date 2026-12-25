@@ -1,6 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
-import { fetchStoreCover } from "./client.js";
+import { fetchGameArt, fetchStoreCover } from "./client.js";
 
 const errorResponse = {
   credentials: [503, "STEAM_UNAVAILABLE"],
@@ -18,7 +18,7 @@ export function createSteamRoutes(service, { fetchImpl } = {}) {
     if (Object.keys(req.query).length) return res.status(400).json({ error: { code: "UNSUPPORTED_QUERY", message: "此接口不接受查询参数" } });
     try {
       const result = await service.getRecent();
-      res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
+      res.set("Cache-Control", result.stale ? "no-store" : "public, max-age=300, stale-while-revalidate=600");
       if (result.stale) res.set("Warning", '110 - "Response is stale"');
       return res.json({ games: result.games, fetchedAt: result.fetchedAt, stale: Boolean(result.stale) });
     } catch (error) {
@@ -30,8 +30,10 @@ export function createSteamRoutes(service, { fetchImpl } = {}) {
     const appid = Number(req.params.appid);
     if (!Number.isSafeInteger(appid) || appid < 1) return res.status(400).json({ error: { code: "INVALID_APPID", message: "AppID 不正确" } });
     try {
-      const image = await fetchStoreCover({ appid, timeoutMs: service.timeoutMs || 4000, fetchImpl });
-      return res.json({ image });
+      const options = { timeoutMs: service.timeoutMs || 4000, fetchImpl };
+      const covers = await fetchGameArt({ appids: [appid], ...options }).catch(() => new Map());
+      const art = covers.get(appid) || { image: await fetchStoreCover({ appid, ...options }) };
+      return res.set("Cache-Control", "public, max-age=3600").json(art);
     } catch {
       return res.status(404).json({ error: { code: "IMAGE_NOT_FOUND", message: "封面暂不可用" } });
     }

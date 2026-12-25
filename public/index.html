@@ -5,16 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#10111c" />
     <title>Keyi 的个人网站</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/assets/keyi-icon-32.png" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/assets/keyi-icon-64.png" />
     <link rel="stylesheet" href="vendor/web/site-fonts.css" />
     <link rel="stylesheet" href="vendor/web/katex.min.css" />
-    <link rel="stylesheet" href="styles.css?v=2" />
-    <link rel="stylesheet" href="kaguya.css" />
-    <link rel="stylesheet" href="home-scene.css" />
-    <link rel="stylesheet" href="concert.css" />
-    <link rel="stylesheet" href="iroha-room.css?v=7" />
-    <link rel="stylesheet" href="article-music.css" />
-    <link rel="stylesheet" href="miniature.css?v=9" />
-    <link rel="stylesheet" href="moon-festival.css?v=3" />
+    <link rel="stylesheet" href="styles.css?v=11" />
+    <link rel="stylesheet" href="kaguya.css?v=2" />
+    <link rel="stylesheet" href="home-scene.css?v=9" />
+    <link rel="stylesheet" href="concert.css?v=3" />
+    <link rel="stylesheet" href="iroha-room.css?v=8" />
+    <link rel="stylesheet" href="article-music.css?v=8" />
+    <link rel="stylesheet" href="miniature.css?v=10" />
+    <link rel="stylesheet" href="moon-festival.css?v=4" />
+    <link rel="stylesheet" href="mobile.css?v=3" />
   </head>
   <body>
     <dialog class="night-intro" id="night-intro" aria-label="夜路上的七彩电线杆">
@@ -34,7 +37,7 @@
       </div>
       <button class="intro-skip" type="button">跳过开场</button>
     </dialog>
-    <script src="kaguya.js"></script>
+    <script src="kaguya.js?v=2"></script>
     <div class="moon-entry" id="moon-entry" aria-hidden="true" hidden>
       <div class="moon-entry-iris"></div>
     </div>
@@ -63,18 +66,66 @@
           <small>PERSONAL FREQUENCY</small>
         </span>
       </a>
-      <nav class="main-nav" aria-label="主导航">
-        <a class="nav-link active" href="#home" data-view="home">首页</a>
-        <a class="nav-link" href="#articles" data-view="articles">文章</a>
-        <a class="nav-link" href="#calendar" data-view="calendar">日程</a>
-        <a class="nav-link" href="#games" data-view="games">游戏</a>
-      </nav>
       <div class="header-actions">
         <button class="icon-button scene-theme-toggle" id="theme-toggle" aria-label="进入月读（夜间模式）" title="切换明暗模式"><i data-lucide="sun-moon"></i><span id="theme-label">进入月读</span></button>
-        <button class="manage-button" id="open-manager"><i data-lucide="sliders-horizontal"></i><span>管理台</span></button>
       </div>
     </header>
 
+    <div class="phone" id="phone-pages">
+      <section id="phone-home">
+        <div class="phone-hero">
+          <span><i data-lucide="map-pin"></i><span id="phone-place">彩叶家</span></span>
+          <button data-phone-explore><i data-lucide="box"></i>探索 3D 场景</button>
+        </div>
+        <div class="phone-greeting">
+          <a href="#status"><i data-lucide="cloud-sun"></i><time id="phone-date"></time><span id="phone-weather"></span></a>
+          <h1>珍惜当下，就是穿越时空</h1>
+          <a href="#moon" aria-label="跟不死去月读"><img src="assets/kaguya-fushi.webp" alt="" loading="lazy"></a>
+        </div>
+        <div class="phone-track">
+          <a href="#music"><img src="assets/music-thumb.webp" alt="" loading="lazy"><span><b></b><small></small></span></a>
+          <button id="phone-choose" aria-expanded="false" aria-controls="phone-queue"><i data-lucide="list-music"></i>选歌</button>
+          <button id="phone-play" aria-label="播放音乐"><i data-lucide="play"></i><i data-lucide="pause"></i></button>
+        </div>
+        <div id="phone-queue" hidden></div>
+        <div class="phone-line"><h2>最近写的</h2><a href="#articles">全部文章 <i data-lucide="arrow-right"></i></a></div>
+        <div id="phone-latest"></div>
+      </section>
+      <section id="phone-more" hidden>
+        <h1>更多 <small>EXPLORE</small></h1>
+        <a href="#about" class="phone-profile"><img src="assets/profile.webp" alt="" loading="lazy"><span><b>Keyi</b><small>珍惜当下，就是穿越时空。</small></span><i data-lucide="chevron-right"></i></a>
+        <div class="phone-tiles">
+          <a href="#moon"><span><i data-lucide="box"></i>探索月读</span></a>
+          <button data-phone-game><span><i data-lucide="music-2"></i>灯笼合奏</span></button>
+          <a href="#album"><span><i data-lucide="images"></i>纪念相册</span></a>
+          <a href="#games"><span><i data-lucide="gamepad-2"></i>最近在玩</span></a>
+        </div>
+        <h2>我的收藏</h2>
+        <a class="phone-link" href="#books"><i data-lucide="book-open"></i>推荐书籍</a>
+        <a class="phone-link" href="#films"><i data-lucide="clapperboard"></i>推荐影片</a>
+        <a class="phone-link" href="#status"><i data-lucide="cloud-moon"></i>最近状态</a>
+        <a class="phone-link" href="#play"><i data-lucide="sparkles"></i>原版互动场景</a>
+      </section>
+      <section id="phone-moon" hidden>
+        <div class="phone-line"><a href="#more"><i data-lucide="arrow-left"></i>更多</a><span id="phone-coins"></span></div>
+        <div class="phone-world"><small>TSUKUYOMI</small><h1>月读夜游</h1>
+          <button data-phone-explore><img src="assets/kaguya-fushi.webp" alt="" loading="lazy"><i data-lucide="box"></i>进入 3D 世界</button>
+        </div>
+        <h2>今晚玩什么？</h2>
+        <div class="phone-tiles">
+          <button data-phone-game><span><i data-lucide="music-2"></i>灯笼合奏</span></button>
+          <a href="#play" id="phone-coins-game"><span><i data-lucide="sparkles"></i>不死捡金币</span></a>
+        </div>
+      </section>
+    </div>
+    <a href="#more" id="phone-return" class="phone">← 返回更多</a>
+    <nav id="phone-nav" class="phone" aria-label="手机导航">
+      <a href="#home"><i data-lucide="house"></i>首页</a>
+      <a href="#articles"><i data-lucide="notebook-pen"></i>文章</a>
+      <a href="#calendar"><i data-lucide="calendar-days"></i>日程</a>
+      <a href="#music"><i data-lucide="headphones"></i>音乐</a>
+      <a href="#more"><i data-lucide="layout-grid"></i>更多</a>
+    </nav>
     <main id="home" class="scene-home">
       <div class="scene-art scene-art-day" aria-hidden="true">
         <div class="room-painting">
@@ -92,11 +143,11 @@
       </div>
       <div class="scene-art scene-art-night" id="concert" aria-hidden="true">
         <div class="concert-frame">
-          <img class="concert-wide" src="assets/tsukuyomi-stage.webp" alt="" />
+          <img loading="lazy" class="concert-wide" src="assets/tsukuyomi-stage.webp" alt="" />
           <canvas class="concert-lights" id="concert-lights" width="1200" height="675"></canvas>
           <div class="concert-laser concert-laser-left"><div class="concert-fan"><i></i><i></i><i></i></div></div>
           <div class="concert-laser concert-laser-right"><div class="concert-fan"><i></i><i></i><i></i></div></div>
-          <img class="concert-close" id="concert-close" src="assets/tsukuyomi-stage-close.webp" alt="" decoding="async" />
+          <img loading="lazy" class="concert-close" id="concert-close" src="assets/tsukuyomi-stage-close.webp" alt="" decoding="async" />
           <div class="concert-mist"></div>
         </div>
       </div>
@@ -112,7 +163,7 @@
       </div>
 
       <div class="scene-room" aria-label="彩叶家的小物件">
-        <a class="room-laptop room-prop" aria-label="打开电脑，查看最新文章" href="#posts"><img src="assets/iroha-laptop.webp" alt="" /></a>
+        <a class="room-laptop room-prop" aria-label="打开电脑，查看最新文章" href="#posts"><img loading="lazy" src="assets/iroha-laptop.webp" alt="" /></a>
         <div class="room-lamp-wrap">
           <button class="room-lamp" id="room-lamp" type="button" aria-label="点亮吊灯" aria-pressed="false"><span class="lamp-cutout" aria-hidden="true"></span></button>
           <p id="room-signal" class="room-signal" role="status"></p>
@@ -121,14 +172,14 @@
           <button class="room-clock" id="clock-toggle" type="button" aria-label="查看时钟"><time id="room-clock-time" aria-label="当前时间"><span class="clock-digit" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span><span class="clock-colon" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span><span class="clock-digit" aria-hidden="true"></span></time></button>
           <p class="room-signal" id="clock-message" role="status"></p>
         </div>
-        <a class="room-calendar room-prop" href="#calendar" aria-label="打开冰箱挂历，查看日历与清单"><img src="assets/iroha-calendar.webp" alt="" /></a>
+        <a class="room-calendar room-prop" href="#calendar" aria-label="打开冰箱挂历，查看日历与清单"><img loading="lazy" src="assets/iroha-calendar.webp" alt="" /></a>
         <div class="room-washer" id="room-washer">
           <div class="washer-tub" aria-hidden="true"></div>
           <div class="washer-hinge" aria-hidden="true"><div class="washer-lid"></div></div>
           <div class="washer-rise" aria-hidden="true">
-            <img src="assets/kaguya-washer.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，眨眼比了个耶。" />
-            <img src="assets/kaguya-washer-pout.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，闭着眼睛噘了噘嘴。" />
-            <img src="assets/kaguya-washer-wave.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，笑着挥了挥手。" />
+            <img loading="lazy" src="assets/kaguya-washer.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，眨眼比了个耶。" />
+            <img loading="lazy" src="assets/kaguya-washer-pout.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，闭着眼睛噘了噘嘴。" />
+            <img loading="lazy" src="assets/kaguya-washer-wave.webp" alt="" data-reveal="辉夜从洗衣机探出上半身，笑着挥了挥手。" />
           </div>
           <button class="washer-toggle" id="washer-toggle" type="button" aria-label="打开洗衣机盖" aria-expanded="false"></button>
           <span class="easter-status" id="washer-status" role="status"></span>
@@ -136,8 +187,8 @@
         <button class="room-fan" id="room-fan" type="button" aria-label="摇头风扇" aria-pressed="false">
           <span class="fan-view fan-front" aria-hidden="true"></span><span class="fan-view fan-left-mid" aria-hidden="true"></span><span class="fan-view fan-left-side" aria-hidden="true"></span><span class="fan-view fan-right-mid" aria-hidden="true"></span><span class="fan-view fan-right-side" aria-hidden="true"></span><span class="fan-view fan-base" aria-hidden="true"></span>
         </button>
-        <img class="room-cutlery" src="assets/iroha-cutlery.webp" alt="" />
-        <a class="room-headphones room-prop" href="#music" aria-label="打开粉色猫耳耳机，查看曲目"><img src="assets/kaguya-headphones.webp" alt="" /></a>
+        <img loading="lazy" class="room-cutlery" src="assets/iroha-cutlery.webp" alt="" />
+        <a class="room-headphones room-prop" href="#music" aria-label="打开粉色猫耳耳机，查看曲目"><img loading="lazy" src="assets/kaguya-headphones.webp" alt="" /></a>
         <div class="room-collection">
           <a class="room-collectible room-films" href="#films" aria-label="推荐影片" title="推荐影片"><span class="room-object-art" aria-hidden="true"></span><span class="room-object-label" aria-hidden="true">影片</span></a>
           <a class="room-collectible room-books" href="#books" aria-label="推荐书籍" title="推荐书籍"><span class="room-object-art" aria-hidden="true"></span><span class="room-object-label" aria-hidden="true">书籍</span></a>
@@ -149,7 +200,7 @@
         </button>
         <div class="room-extra-cutlery" id="room-extra-cutlery" hidden>
           <button class="room-prop" id="room-extra-spoon" type="button" aria-label="点一下新出现的勺子">
-            <img src="assets/iroha-cutlery.webp" alt="" />
+            <img loading="lazy" src="assets/iroha-cutlery.webp" alt="" />
           </button>
           <p class="room-meal-memory" id="room-meal-memory" role="status"></p>
         </div>
@@ -166,11 +217,10 @@
         <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
         <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
         <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
-        <button class="world-coin" type="button" aria-label="捡起月读金币" hidden><span aria-hidden="true"></span></button>
         <output class="coin-pocket" id="coin-pocket" aria-live="polite">金币：0</output>
         <div class="pet-path" id="pet-path" hidden>
           <div class="pet-position" id="pet-position">
-            <button class="world-pet" id="world-pet" type="button" aria-label="摸摸不死"><img src="assets/kaguya-fushi.webp" alt="" /><span class="pet-spark" aria-hidden="true">✦</span><span class="pet-held-coin" id="pet-held-coin" aria-hidden="true" hidden></span></button>
+            <button class="world-pet" id="world-pet" type="button" aria-label="摸摸不死"><img loading="lazy" src="assets/kaguya-fushi.webp" alt="" /><span class="pet-spark" aria-hidden="true">✦</span><span class="pet-held-coin" id="pet-held-coin" aria-hidden="true" hidden></span></button>
             <span class="pet-pickup" id="pet-pickup" aria-hidden="true" hidden>+1</span>
             <output class="pet-message" id="pet-message" aria-live="polite"></output>
           </div>
@@ -182,10 +232,11 @@
         <a href="#calendar" aria-label="日历与清单"><i data-lucide="calendar-days" aria-hidden="true"></i><span>日程</span></a>
         <a href="#games"><i data-lucide="gamepad-2" aria-hidden="true"></i><span>游戏</span></a>
         <a href="#music"><i data-lucide="headphones" aria-hidden="true"></i><span>音乐</span></a>
-        <a href="#stage" id="concert-shortcut"><i data-lucide="sparkles" aria-hidden="true"></i><span>舞台</span></a>
         <a href="#status"><i data-lucide="cloud-sun" aria-hidden="true"></i><span>状态</span></a>
         <a href="#about"><i data-lucide="circle-user-round" aria-hidden="true"></i><span>关于</span></a>
       </nav>
+
+
 
       <dialog class="scene-panel" id="scene-panel" aria-labelledby="scene-panel-title">
         <div class="scene-panel-bar"><span id="scene-panel-title"></span><button class="icon-button scene-panel-close" id="scene-panel-close" type="button" aria-label="关闭面板" autofocus>×</button></div>
@@ -194,13 +245,14 @@
       <section class="content-grid section-anchor" id="posts" data-home-panel="文章" hidden>
         <div class="section-heading"><div><span class="section-kicker">01 / NOTES</span><h2>写了什么？</h2></div><a class="section-link" href="#articles">全部文章 <i data-lucide="arrow-right"></i></a></div>
         <div class="post-layout">
-          <article class="featured-post" data-post-id="featured">
-            <div class="featured-art"><span class="art-tag">FEATURED</span><span class="art-number">#001</span><div class="art-sun"></div><div class="art-copy">孤独<br /><em>摇滚！</em></div></div>
-            <div class="post-meta"><span>2026.08.26</span><span>1 MIN READ</span></div>
-            <h3>其实这篇还没想好写什么，嘿嘿</h3>
-            <p>不知道写什么，就先放一张《孤独摇滚！》的截图好力</p>
-            <a class="text-button" href="#post/featured">阅读全文 <i data-lucide="arrow-up-right"></i></a>
+          <article class="featured-post" hidden>
+            <a class="featured-art" aria-label="阅读精选文章"></a>
+            <div class="post-meta"></div>
+            <h3></h3>
+            <p></p>
+            <a class="text-button">阅读全文 <i data-lucide="arrow-up-right"></i></a>
           </article>
+
           <div class="post-list" id="post-list"></div>
         </div>
       </section>
@@ -213,6 +265,7 @@
         </div>
       <section class="agenda-board section-anchor" id="calendar" data-home-panel="日历与清单" hidden>
         <section class="calendar-section" aria-labelledby="calendar-title">
+        <div class="phone" id="phone-calendar-date"></div>
         <div class="section-heading calendar-heading">
           <div><h2 id="calendar-title">日历</h2></div>
           <div class="calendar-controls" aria-label="切换月份">
@@ -224,6 +277,7 @@
         </div>
         <div class="calendar-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
         <div class="calendar-grid" id="calendar-grid"></div>
+        <div class="phone" id="phone-agenda" aria-live="polite"></div>
         <div class="calendar-postcard" id="calendar-postcard" hidden></div>
         </section>
         <section class="module-block todo-block" id="todo" aria-labelledby="agenda-todo-title">
@@ -236,21 +290,11 @@
       <section id="music" data-home-panel="音乐" aria-labelledby="music-title" hidden>
         <div class="music-room-heading">
           <h2 id="music-title">演出曲目</h2>
-          <a class="section-link" href="https://www.cho-kaguyahime.com/music/streaming.html" target="_blank" rel="noreferrer">官方歌单</a>
         </div>
         <div class="music-room-player">
           <audio id="music-room-audio" preload="none"></audio>
           <div id="music-room-console"></div>
-          <div class="article-player-footer music-room-footer">
-            <button id="music-room-sequence" type="button" aria-pressed="false">顺序播放</button>
-            <button id="music-room-video" type="button" aria-expanded="false" aria-controls="concert-player">播放官方 MV</button>
-            <a id="music-room-source" target="_blank" rel="noreferrer">在 QQ 音乐中打开</a>
-            <span id="music-room-state" role="status">待播放</span>
-          </div>
-        </div>
-        <div class="concert-player" id="concert-player" hidden>
-          <iframe id="concert-video" title="官方音乐录影带" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-          <a class="section-link" id="concert-video-link" target="_blank" rel="noreferrer">在 YouTube 打开官方 MV</a>
+          <div class="phone" id="phone-tracks"><button aria-pressed="true">歌曲列表</button><button aria-pressed="false">歌词</button></div>
         </div>
       </section>
       <section class="room-collection-panel" id="books" data-home-panel="推荐书籍" hidden>
@@ -274,12 +318,35 @@
       </section>
 
       <section class="room-collection-panel" id="album" data-home-panel="纪念相册" hidden>
-        <ul class="room-album-grid" data-collection-list></ul>
-        <button class="text-button" type="button" data-collection-edit hidden>编辑相册</button>
+        <div class="album-view" hidden>
+          <div class="album-header">
+            <div aria-live="polite" aria-atomic="true">
+              <h2 class="album-date"></h2>
+              <div class="album-place"><i data-lucide="map-pin" aria-hidden="true"></i><span></span></div>
+            </div>
+            <div class="album-nav">
+              <button type="button" aria-label="上一张"><i data-lucide="arrow-left"></i></button>
+              <span class="album-count"></span>
+              <button type="button" aria-label="下一张"><i data-lucide="arrow-right"></i></button>
+            </div>
+          </div>
+          <ul class="album-film" data-collection-list tabindex="0" aria-label="照片胶片，使用左右方向键翻看"></ul>
+          <p class="album-caption"></p>
+          <div class="phone" id="phone-photos" aria-label="选择照片"></div>
+          <p class="album-hint">滚轮或左右滑动翻看</p>
+        </div>
+        <button class="text-button" type="button" data-collection-edit hidden>添加照片</button>
+        <button class="text-button" type="button" data-photo-edit hidden>编辑当前照片</button>
         <form class="room-collection-form" hidden>
+          <strong data-photo-mode></strong>
           <label>选择照片<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+          <div class="album-fields">
+            <label>拍摄年月<input name="month" type="month" placeholder="YYYY-MM" min="1000-01" max="9999-12" /></label>
+            <label>地点<input name="location" maxlength="60" placeholder="城市或地标" /></label>
+          </div>
           <label>照片说明（选填）<input name="caption" type="text" maxlength="120" /></label>
-          <p class="room-collection-note">上传后的照片对访客可见。</p>
+          <p class="room-collection-note">年月、地点和说明均可选填，保存后对访客公开。</p>
+          <button type="button" class="text-button" data-photo-remove hidden>移除照片</button>
           <div class="room-collection-actions"><button class="primary-button" type="submit">上传照片</button><button class="text-button" type="button" data-collection-cancel>完成编辑</button></div>
         </form>
         <p class="room-collection-status" role="status"></p>
@@ -288,13 +355,14 @@
       <section class="about-section section-anchor" id="about" data-home-panel="关于我" aria-labelledby="about-title" hidden>
         <div class="about-heading">
           <span class="section-kicker">05 / ABOUT</span>
+          <img loading="lazy" class="about-photo" src="assets/profile.webp" alt="站长头像" />
           <h2 id="about-title">关于我</h2>
           <small>KEYI / PERSONAL INTRODUCTION</small>
         </div>
         <div class="about-copy">
-          <p class="about-lead">由于本人对前端一窍不通，本站基本上是驾驶 Codex 搭建起来的。如果遇到什么奇奇怪怪的 bug，还请多多包涵。</p>
-          <p>建这个网站的初衷其实很简单，有些东西想写下来，又不太想发在自己的社交媒体上，总感觉有点像自我意识过剩了。于是决定给自己找一块小小的地方，放一些乱七八糟的感想、偶尔总结的学习经验，还有最近读过的书、看过的作品，以及一些值得记下来的小事。</p>
-          <p>至于要怎么介绍自己，我暂时也没想好。毕竟人的想法总是在变，今天写下的东西，说不定过几个月自己看了都会觉得好笑。比起一本正经地介绍自己，还是期待你从我的文字拼凑、猜想出我的形象。毕竟，模糊也是一种美（笑）。</p>
+          <p class="about-lead">你好呀，站长小不欢迎你的到来！</p>
+          <p>建个人网站的初衷其实很简单，有些东西想写下来，又不太想发在自己的社交媒体上，总感觉有点像自我意识过剩了。于是决定给自己找一块小小的地方，放一些乱七八糟的感想、偶尔总结的学习经验，还有最近读过的书、看过的作品，以及一些值得记下来的小事。不过我实在是没怎么学过关于这方面的知识，所以这个网站的很多东西都是依赖AI完成的。如果有什么奇奇怪怪的bug还请多多包涵！</p>
+          <p>关于要怎么介绍自己，我暂时还没想好。毕竟人的想法总是在变，今天写下的东西，说不定过几个月自己看了都会觉得好幼稚。比起一本正经地介绍自己，还是期待你从我的文字拼凑、猜想出我的形象。毕竟，模糊也是一种美（笑）。</p>
           <p>总之，欢迎来到我的互联网小窝！</p>
         </div>
       </section>
@@ -329,17 +397,24 @@
         <select id="archive-sort" aria-label="文章排序"><option value="new">最新在前</option><option value="old">最早在前</option></select>
       </div>
       <p class="empty-state" id="archive-empty" hidden>没有匹配的文章。<button class="text-button" id="archive-reset">清空搜索</button></p>
+      <a class="phone" id="phone-featured" hidden><span>精选</span><b></b></a>
       <div class="archive-list" id="archive-list"></div>
     </section>
 
     <article class="article-page page-shell" id="article-view" hidden aria-labelledby="article-title">
       <div id="reading-progress" aria-hidden="true"></div>
+      <a class="reader-return" href="#articles" aria-label="返回文章列表" title="返回文章列表"><i data-lucide="chevron-left" aria-hidden="true"></i></a>
       <a class="text-button article-back" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a>
+      <div class="phone" id="phone-reader-tools">
+        <button data-phone-theme aria-label="切换阅读主题"><i data-lucide="sun-moon"></i></button>
+        <button id="phone-font" aria-label="切换正文字号">Aa</button>
+      </div>
       <header class="article-header">
         <h1 id="article-title"></h1>
         <div class="article-meta" id="article-meta"></div>
       </header>
       <div class="article-side-panels">
+        <span class="phone" id="phone-progress"></span>
         <aside id="article-player" class="article-player" aria-label="文章音乐播放器" hidden>
           <div class="article-player-header">
             <button id="article-player-expand" class="article-side-toggle" type="button" aria-expanded="false" aria-controls="article-player-panel">
@@ -362,8 +437,12 @@
         </nav>
       </div>
       <div id="article-content" class="article-content markdown-body"></div>
-      <footer class="article-footer"><a class="text-button" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a></footer>
+      <footer class="article-footer"><a class="text-button" href="#articles"><i data-lucide="arrow-left"></i>返回文章列表</a><button class="phone" id="phone-top"><i data-lucide="arrow-up"></i>回到顶部</button></footer>
     </article>
+
+    <footer class="scene-icp">
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">闽ICP备2026052149号-1</a>
+    </footer>
 
     <template id="article-song-console-template">
       <div class="article-song-console">
@@ -402,14 +481,18 @@
     <div class="modal-backdrop" id="manager-modal" hidden>
       <section class="manager-panel" role="dialog" aria-modal="true" aria-labelledby="manager-title">
         <div class="manager-header"><div><span class="section-kicker">PRIVATE CONTROL ROOM</span><h2 id="manager-title">管理台</h2><small id="manager-identity"></small></div><div class="manager-header-actions"><button class="text-button" id="logout-button" type="button">退出</button><button class="icon-button" id="close-manager" aria-label="关闭管理台"><i data-lucide="x"></i></button></div></div>
-        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button><button class="manager-tab" data-manager-tab="music">QQ 音乐</button></div>
+        <div class="manager-tabs"><button class="manager-tab active" data-manager-tab="editor">写文章</button><button class="manager-tab" data-manager-tab="todo">管清单</button><button class="manager-tab" data-manager-tab="weather">天气</button><button class="manager-tab" data-manager-tab="tracks">音乐管理</button><button class="manager-tab" data-manager-tab="music">QQ 音乐</button></div>
         <div class="manager-view active" id="manager-editor">
-          <div class="editor-toolbar"><label class="file-button"><i data-lucide="upload"></i>导入 Markdown + 图片<input id="markdown-upload" type="file" accept=".md,.markdown,text/markdown,image/*" multiple /></label><label class="file-button"><i data-lucide="image-plus"></i>插入图片<input id="image-upload" type="file" accept="image/*" /></label><button class="icon-button small" id="clear-editor" aria-label="清空编辑器" title="清空编辑器"><i data-lucide="eraser"></i></button></div>
-          <div class="editor-grid"><div><input class="title-input" id="post-title-input" placeholder="文章标题" /><input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" />
-            <div class="article-editor-body">
-              <button class="text-button" id="insert-article-song" type="button"><i data-lucide="music-2"></i>插入歌曲</button>
-              <textarea id="markdown-input" spellcheck="false" placeholder="# 写下标题\n\n支持 Markdown、代码块、图片和数学公式。"></textarea>
-            </div>
+          <div class="editor-toolbar">
+            <label class="file-button"><i data-lucide="upload"></i>导入 Markdown + 图片<input id="markdown-upload" type="file" accept=".md,.markdown,text/markdown,image/*" multiple /></label>
+            <label class="file-button"><i data-lucide="image-plus"></i>插入图片<input id="image-upload" type="file" accept="image/*" /></label>
+            <button class="text-button" id="insert-article-song" type="button"><i data-lucide="music-2"></i>插入歌曲</button>
+            <button class="icon-button small" id="clear-editor" aria-label="清空编辑器" title="清空编辑器"><i data-lucide="eraser"></i></button>
+          </div>
+          <div class="editor-grid"><div>
+            <input class="title-input" id="post-title-input" placeholder="文章标题" aria-label="文章标题" />
+            <input class="excerpt-input" id="post-excerpt-input" placeholder="文章简介（显示在文章列表中，可选）" aria-label="文章简介" />
+            <textarea id="markdown-input" aria-label="文章正文" spellcheck="false" placeholder="# 写下标题&#10;&#10;支持 Markdown、代码块、图片和数学公式。"></textarea>
           </div><div class="preview-pane"><div class="preview-label">LIVE PREVIEW</div><article id="markdown-preview" class="markdown-body"></article></div></div>
           <div class="manager-footer"><span id="editor-status">本地预览模式</span><div class="manager-actions"><button class="text-button" id="import-legacy-content" type="button">恢复旧版内容</button><button class="text-button" id="download-post" type="button"><i data-lucide="download"></i>下载备份</button><button class="primary-button" id="save-post" type="button"><i data-lucide="save"></i>保存文章</button></div></div>
           <section class="post-management" aria-labelledby="post-management-title"><div class="post-management-heading"><div><span class="section-kicker">POSTS</span><h3 id="post-management-title">文章管理</h3></div><span class="post-management-note">编辑或删除已保存文章</span></div><div id="manager-post-list" class="manager-post-list"></div></section>
@@ -435,6 +518,22 @@
             <p id="weather-settings-message" class="weather-settings-note" role="status"></p>
           </form>
         </div>
+        <div class="manager-view" id="manager-tracks">
+          <form id="room-track-form">
+            <h3>添加歌曲</h3>
+            <p>新歌会排在歌单最前面。请使用可公开分享的链接。</p>
+            <label>歌曲链接<input name="source" required maxlength="2048" placeholder="QQ 音乐、网易云音乐单曲链接或 HTTPS 音频直链" /></label>
+            <div class="track-credits">
+              <label>歌名<input name="title" required maxlength="120" /></label>
+              <label>歌手（选填）<input name="artist" maxlength="120" /></label>
+            </div>
+            <label>官方 MV（选填）<input name="video" maxlength="2048" placeholder="YouTube 链接或 11 位视频 ID" /></label>
+            <button class="primary-button" type="submit">添加歌曲</button>
+            <p role="status" id="room-track-status"></p>
+          </form>
+          <div class="track-list-heading"><h3>首页歌单</h3><button type="button" id="tracks-newest">恢复最新优先</button></div>
+          <ol id="room-track-list"></ol>
+        </div>
         <div class="manager-view" id="manager-music">
           <p id="qq-music-connection" role="status"></p>
           <img id="qq-music-qr" width="180" height="180" alt="QQ 音乐登录二维码" hidden />
@@ -445,7 +544,7 @@
     <div class="modal-backdrop" id="login-modal" hidden>
       <section class="login-panel" role="dialog" aria-modal="true" aria-labelledby="login-title">
         <div class="manager-header"><div><span class="section-kicker">PRIVATE ACCESS</span><h2 id="login-title">管理员登录</h2></div><button class="icon-button" id="close-login" aria-label="关闭登录窗口"><i data-lucide="x"></i></button></div>
-        <form id="login-form" class="login-form"><label>用户名<input id="login-username" name="username" autocomplete="username" required value="keyi" /></label><label>密码<input id="login-password" name="password" type="password" autocomplete="current-password" required /></label><p id="login-status" class="form-status" role="status"></p><button class="primary-button" type="submit">登录管理台</button></form>
+        <form id="login-form" class="login-form"><label>用户名<input id="login-username" name="username" autocomplete="username" required /></label><label>密码<input id="login-password" name="password" type="password" autocomplete="current-password" required /></label><p id="login-status" class="form-status" role="status"></p><button class="primary-button" type="submit">登录管理台</button></form>
       </section>
     </div>
 
@@ -510,20 +609,17 @@
       <p id="notes-gift">连过 3 轮，解锁舞台烟花</p>
       <div id="notes-seals"></div>
     </dialog>
-    <script src="moon-festival.js?v=2"></script>
+    <script src="moon-festival.js?v=3"></script>
     <script defer src="miniature.js?v=10"></script>
     <script src="vendor/web/lucide.min.js"></script>
     <script src="vendor/web/marked.umd.js"></script>
     <script src="vendor/web/purify.min.js"></script>
-    <script src="vendor/web/highlight.min.js"></script>
-    <script src="vendor/web/katex.min.js"></script>
-    <script src="vendor/web/auto-render.min.js"></script>
-    <script src="vendor/raindrop-fx/index.js"></script>
-    <script src="article-music.js"></script>
-    <script src="app.js?v=2"></script>
-    <script src="home-scene.js?v=2"></script>
+    <script src="article-music.js?v=5"></script>
+    <script src="app.js?v=11"></script>
+    <script src="home-scene.js?v=4"></script>
     <script src="site-weather.js?v=7"></script>
-    <script src="room-collections.js"></script>
-    <script src="concert.js"></script>
+    <script src="room-collections.js?v=5"></script>
+    <script src="concert.js?v=2"></script>
+    <script src="mobile.js?v=3"></script>
   </body>
 </html>

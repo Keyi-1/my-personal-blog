@@ -111,10 +111,9 @@
 #fushi-mic:hover span{filter:brightness(1.5)}
 .scene-world[data-solo] #fushi-mic{left:55%;height:11%}
 .scene-world[data-solo] .pet-position{
- left:50%;top:calc(var(--concert-center) + var(--concert-height)*.103);
+ top:calc(var(--concert-center) + var(--concert-height)*.103);
  width:clamp(56px,calc(var(--concert-width)*.084),142px);
 }
-.scene-world[data-solo] .pet-path{top:0;bottom:auto;height:100%}
 
 .scene-world[data-solo] .world-pet img{filter:drop-shadow(0 0 12px #ffb66e77) drop-shadow(0 4px 4px #28072a)}
 .scene-world[data-solo] .pet-message{padding:5px 12px;border-radius:15px;background:#fff0cb;color:#462340;font-weight:650;pointer-events:none}

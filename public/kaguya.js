@@ -39,6 +39,7 @@
     intro.dataset.phase = reduced ? "gate" : "approach";
 
     function revealGate() {
+      skip.disabled = true;
       intro.dataset.phase = "gate";
       timer = setTimeout(() => {
         intro.dataset.phase = "opening";
@@ -53,6 +54,7 @@
   function openIntro() {
     if (intro.open || typeof intro.showModal !== "function") return;
     intro.dataset.phase = "street";
+    skip.disabled = false;
     intro.showModal();
     const queueApproach = () => {
       if (!reducedMotion.matches && intro.open && intro.dataset.phase === "street") {

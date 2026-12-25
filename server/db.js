@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { config } from "./config.js";
+import { restoreSummerSong } from "./content/summer-song.js";
 
 fs.mkdirSync(path.dirname(config.databasePath), { recursive: true });
 export const db = new Database(config.databasePath);
@@ -53,6 +54,39 @@ const migrations = [
   `],
   [6, `
     ALTER TABLE room_album_photos ADD COLUMN normalized INTEGER NOT NULL DEFAULT 0 CHECK (normalized IN (0, 1));
+  `],
+  [7, `
+    CREATE TABLE music_room_tracks (
+      id INTEGER PRIMARY KEY,
+      track_key TEXT NOT NULL UNIQUE,
+      source TEXT NOT NULL,
+      title TEXT NOT NULL,
+      artist TEXT NOT NULL,
+      video_id TEXT NOT NULL DEFAULT ''
+    );
+  `],
+  [8, restoreSummerSong],
+  [9, `
+    ALTER TABLE room_album_photos ADD COLUMN month TEXT NOT NULL DEFAULT '';
+    ALTER TABLE room_album_photos ADD COLUMN location TEXT NOT NULL DEFAULT '';
+  `],
+  [10, `
+    ALTER TABLE music_room_tracks ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+    INSERT OR IGNORE INTO music_room_tracks (id, track_key, source, title, artist, video_id) VALUES
+      (-1, 'qq:003VRUnS4Pt7XV', 'https://y.qq.com/n/ryqq/songDetail/003VRUnS4Pt7XV', 'Ex-Otogibanashi', '月见八千代', 'qbT7bBYz5YA'),
+      (-2, 'qq:0014t6LS3L9DYp', 'https://y.qq.com/n/ryqq/songDetail/0014t6LS3L9DYp', 'ray 超かぐや姫！Version', '辉夜 & 月见八千代', '356MRZ6P5h0');
+    UPDATE music_room_tracks SET position = id;
+  `],
+  [11, `
+    CREATE TEMP TABLE chosen_feature AS
+      SELECT id FROM posts WHERE status='published' AND deleted_at IS NULL
+        AND replace(replace(trim(title), ',', '，'), '?', '？') = '你的爱，廉价吗？'
+      ORDER BY published_on DESC, id DESC LIMIT 1;
+    UPDATE posts SET is_featured=0, version=version+1
+      WHERE deleted_at IS NULL AND is_featured=1 AND EXISTS (SELECT 1 FROM chosen_feature)
+        AND id NOT IN chosen_feature;
+    UPDATE posts SET is_featured=1, version=version+1 WHERE id IN chosen_feature AND is_featured=0;
+    DROP TABLE chosen_feature;
   `]
 ];
 for (const [version, sql] of migrations) {

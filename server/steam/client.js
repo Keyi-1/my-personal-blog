@@ -54,6 +54,37 @@ export async function fetchRecentlyPlayedGames({ apiKey, steamId, count, timeout
   }
 }
 
+// Newer games have a content hash in each artwork path. Ask for the whole
+// batch on the same Steam API host that supplies the play history.
+export async function fetchGameArt({ appids, timeoutMs = 4000, fetchImpl = globalThis.fetch }) {
+  const covers = new Map();
+  if (!appids.length) return covers;
+  const url = new URL("/IStoreBrowseService/GetItems/v1/", STEAM_ORIGIN);
+  url.searchParams.set("input_json", JSON.stringify({
+    ids: appids.map(appid => ({ appid })),
+    context: { language: "english", country_code: "US" },
+    data_request: { include_assets: true }
+  }));
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: "application/json" } });
+  if (!response.ok) throw new SteamUpstreamError("upstream", "Steam 封面查询失败");
+  const text = await response.text();
+  if (Buffer.byteLength(text) > MAX_RESPONSE_BYTES) throw new SteamUpstreamError("invalid_response", "Steam 返回过大");
+  for (const item of JSON.parse(text)?.response?.store_items || []) {
+    const appid = Number(item?.appid);
+    if (!appids.includes(appid)) continue;
+    const assets = item.assets || {};
+    const files = [assets.header, assets.main_capsule].filter(file =>
+      typeof file === "string" && /^(?:[a-f0-9]{40}\/)?[a-z0-9_-]+\.(?:jpg|png|webp)$/i.test(file));
+    if (!files.length) continue;
+    const base = `/store_item_assets/steam/apps/${appid}/`;
+    covers.set(appid, {
+      image: "https://shared.akamai.steamstatic.com" + base + files[0],
+      imageFallback: "https://shared.fastly.steamstatic.com" + base + (files[1] || files[0])
+    });
+  }
+  return covers;
+}
+
 export async function fetchStoreCover({ appid, timeoutMs = 4000, fetchImpl = globalThis.fetch }) {
   if (!Number.isSafeInteger(appid) || appid < 1) throw new SteamUpstreamError("invalid_response", "Steam AppID 不正确");
   const url = new URL("/api/appdetails", STORE_ORIGIN);
@@ -72,7 +103,7 @@ export async function fetchStoreCover({ appid, timeoutMs = 4000, fetchImpl = glo
     const image = payload?.[String(appid)]?.data?.header_image;
     if (typeof image !== "string") throw new SteamUpstreamError("invalid_response", "Steam 商店没有封面");
     const imageUrl = new URL(image);
-    if (imageUrl.protocol !== "https:" || !["store.steampowered.com", "shared.cloudflare.steamstatic.com", "shared.akamai.steamstatic.com", "store.fastly.steamstatic.com"].includes(imageUrl.hostname)) throw new SteamUpstreamError("invalid_response", "Steam 封面地址不受信任");
+    if (imageUrl.protocol !== "https:" || !["store.steampowered.com", "shared.cloudflare.steamstatic.com", "shared.akamai.steamstatic.com", "shared.fastly.steamstatic.com", "shared.steamstatic.com", "store.fastly.steamstatic.com", "shared.cdn.queniuqe.com"].includes(imageUrl.hostname)) throw new SteamUpstreamError("invalid_response", "Steam 封面地址不受信任");
     return imageUrl.toString();
   } finally { clearTimeout(timer); }
 }

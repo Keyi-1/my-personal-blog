@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { db } from "../server/db.js";
+import { restoreSummerSong } from "../server/content/summer-song.js";
 
 const sources = [
   ["T:/Documents/Obsidian Vault/写在20岁的暑假.md", "note-01", "写在20岁的暑假", "关于20岁的失恋、1/4吊子的人生，以及喂给自己的鸡汤。"],
@@ -24,6 +25,7 @@ const write = db.transaction(() => {
       db.prepare("INSERT INTO posts (id,title,excerpt,body,published_on,status,is_featured,sort_order,media_json,version,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(post.id,post.title,post.excerpt,post.body,post.publishedOn,post.status,0,post.sortOrder,JSON.stringify(post.media),1,now,now);
     }
   }
+  db.exec(restoreSummerSong);
 });
 write();
 console.log(posts.map((post) => `${post.id}: ${post.title}`).join("\n"));

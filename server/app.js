@@ -23,7 +23,7 @@ export function createApp({ steamService = createSteamService({ config }) } = {}
       styleSrc: ["'self'"], styleSrcAttr: ["'unsafe-inline'"],
       imgSrc: ["'self'", "https:", "data:", "blob:"], fontSrc: ["'self'"],
       mediaSrc: ["'self'", "https:"],
-      connectSrc: ["'self'"], frameSrc: ["https://www.youtube-nocookie.com", "https://i.y.qq.com/n2/m/outchain/player/"],
+      connectSrc: ["'self'"], frameSrc: ["https://www.youtube-nocookie.com", "https://i.y.qq.com/n2/m/outchain/player/", "https://player.bilibili.com/player.html"],
       objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"],
       formAction: ["'self'"], reportUri: ["/api/csp-report"]
     }
@@ -39,7 +39,7 @@ export function createApp({ steamService = createSteamService({ config }) } = {}
       res.status(204).end();
     });
   app.use(cookieParser());
-  app.use(currentSession);
+  app.use("/api", currentSession);
   app.use("/api/auth", authRoutes);
   app.use("/api/steam", createSteamRoutes(steamService));
   registerArticleMusic(app);
@@ -48,7 +48,14 @@ export function createApp({ steamService = createSteamService({ config }) } = {}
   app.get("/api/health", (_req, res) => res.json({ ok: true, database: db.open ? "ok" : "unavailable", steamConfigured: Boolean(config.steamApiKey) }));
   app.get("/api/admin/ping", requireAdmin, requireCsrf, sameOrigin, (_req, res) => res.json({ ok: true }));
   app.use("/api", (_req, res) => res.status(404).json({ error: { code: "NOT_FOUND", message: "接口不存在" } }));
-  app.use(express.static(config.publicDir, { extensions: ["html"] }));
+  app.use(express.static(config.publicDir, {
+    extensions: ["html"],
+    setHeaders(res, file) {
+      if (/\.(?:webp|png|jpe?g|svg|woff2?)$/i.test(file)) {
+        res.setHeader("Cache-Control", "public, max-age=86400");
+      }
+    }
+  }));
   app.get("*", (_req, res, next) => res.sendFile("index.html", { root: config.publicDir }, next));
   app.use((error, _req, res, _next) => {
     const status = [400, 413, 415].includes(error.status) ? error.status : 500;

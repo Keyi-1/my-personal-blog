@@ -26,7 +26,8 @@ html:has(.night-intro[open]) { overflow: hidden; }
 .intro-approach, .intro-skip { border: 1px solid #d5e9e779; border-radius: 2px; background: #0a1c2acc; color: #fff8e3; font-size: .875rem; min-height: 44px; padding: 8px 16px; }
 .intro-approach span { margin-left: 8px; color: #ffe08e; }
 .intro-approach:hover, .intro-skip:hover { border-color: #ffeba8; background: #182d3e; }
-.intro-skip { position: absolute; right: max(8vw, calc(12px + env(safe-area-inset-right))); top: max(4vh, calc(12px + env(safe-area-inset-top))); }
+.intro-skip { position: absolute; right: max(8vw, calc(12px + env(safe-area-inset-right))); top: max(4vh, calc(12px + env(safe-area-inset-top))); transition: opacity .2s ease, visibility 0s .2s; }
+.intro-skip:disabled { opacity: 0; visibility: hidden; pointer-events: none; }
 .intro-pole { position: absolute; left: var(--pole-x); top: var(--pole-y); width: clamp(62px, 8vw, 112px); height: clamp(90px, 18vh, 172px); transform: translate(-50%, -50%); border: 0; background: transparent; border-radius: 24px; }
 .intro-pole::after { content: ""; position: absolute; top: 48%; left: 50%; width: 13px; aspect-ratio: 1; border: 1px solid #fff3c7; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 14px 3px #ffe7aa; animation: pole-signal 2.4s ease-out infinite; }
 .intro-pole:hover::after, .intro-pole:focus-visible::after { border-color: #fff; animation: none; }

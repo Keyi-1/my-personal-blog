@@ -36,16 +36,18 @@ body:not(.dark) .scene-home[data-weather="rain"] .scene-shade {
 }
 
 .room-window-effects {
-  --window-height: calc(var(--room-height) * .305);
+  /* Match the window cutout to the 1672 × 941 room painting. */
+  --window-height: calc(var(--room-height) * 306 / 941);
   position: absolute;
-  left: 28.71%;
-  top: 25.61%;
-  width: 15.95%;
+  left: calc(100% * 478 / 1672);
+  top: calc(100% * 238 / 941);
+  width: calc(100% * 270 / 1672);
   height: var(--window-height);
   overflow: hidden;
-  clip-path: polygon(0 0, 100% 0, 100% 50%, 88% 51%, 91% 85%, 99% 100%, 0 100%);
+  mask: url("assets/iroha-window.svg") center / 100% 100% no-repeat;
 }
 .room-rain {
+  z-index: 1;
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -55,9 +57,6 @@ body:not(.dark) .scene-home[data-weather="rain"] .scene-shade {
 .room-rain-fall {
   position: absolute;
   inset: 0;
-  mask-image: linear-gradient(90deg, #000 0 48%, transparent 48% 52%, #000 52% 85%, transparent 85% 88%, #000 88%),
-    linear-gradient(#000 0 47%, transparent 47% 51%, #000 51%);
-  mask-composite: intersect;
 }
 .room-rain-fall i {
   --speed: 1.5s;
@@ -137,9 +136,10 @@ body:not(.dark) .scene-home[data-weather="rain"] .room-glass-drop { animation: r
 .scene-home[data-lamp-lit] .room-lamp-light { opacity: 1; }
 .room-window-moon {
   position: absolute;
-  left: 60%;
-  top: 16%;
-  width: 17%;
+  z-index: 2;
+  left: 23%;
+  top: 8%;
+  width: 14%;
   aspect-ratio: 1;
   border-radius: 50%;
   opacity: 0;

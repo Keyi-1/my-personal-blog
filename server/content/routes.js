@@ -1,7 +1,7 @@
 import express from "express";
 import { importContent } from "./snapshot.js";
 import { requireAdmin, requireCsrf, sameOrigin } from "../auth/middleware.js";
-import { createPost, deletePost, getPublicPost, listAdminPosts, listPublicPosts, restorePost, updatePost } from "./posts-repository.js";
+import { createPost, deletePost, featurePost, getPublicPost, listAdminPosts, listPublicPosts, restorePost, updatePost } from "./posts-repository.js";
 import { createTodo, deleteTodo, listTodos, updateTodo } from "./todos-repository.js";
 import { validatePost, validateTodo, validationError } from "./validation.js";
 import roomRoutes from "./room-routes.js";
@@ -12,8 +12,33 @@ const sendError = (res, error) => res.status(error.status || 500).json({ error: 
 router.use("/room", roomRoutes);
 router.use("/weather", weatherRoutes);
 router.get("/posts", (_req,res) => res.json({ posts: listPublicPosts() }));
-router.get("/posts/:id", (req,res) => { const post = getPublicPost(req.params.id); return post ? res.json({ post }) : res.status(404).json({ error: { code: "NOT_FOUND", message: "文章不存在" } }); });
+router.get("/posts/:id", (req, res) => {
+  const post = getPublicPost(req.params.id);
+  if (!post) return res.status(404).json({ error: { code: "NOT_FOUND", message: "文章不存在" } });
+  if (req.query.media === "links") {
+    const base = `/api/posts/${encodeURIComponent(post.id)}/media/${post.version}`;
+    post.media = Object.fromEntries(Object.keys(post.media).map(key => [key, `${base}?key=${encodeURIComponent(key)}`]));
+  }
+  return res.json({ post });
+});
+
+router.get("/posts/:id/media/:version", (req, res) => {
+  const post = getPublicPost(req.params.id);
+  const key = req.query.key;
+  if (!post || String(post.version) !== req.params.version || typeof key !== "string" || !Object.hasOwn(post.media, key)) {
+    return res.sendStatus(404);
+  }
+  const data = post.media[key];
+  const header = /^data:image\/(png|jpe?g|gif|webp);base64,/i.exec(data);
+  if (!header) return res.sendStatus(404);
+  return res.set("Cache-Control", "private, no-cache")
+    .type(header[1].toLowerCase()).send(Buffer.from(data.slice(header[0].length), "base64"));
+});
 router.get("/admin/posts", guard, (_req,res) => res.json({ posts: listAdminPosts() }));
+router.put("/admin/posts/:id/featured", guard, (req, res) => {
+  if (!featurePost(req.params.id)) return res.status(404).json({ error: { code: "NOT_FOUND", message: "请选择已发布的文章。" } });
+  res.json({ posts: listPublicPosts() });
+});
 router.post("/admin/content-import", guard, async (req, res, next) => {
   try {
     const snapshot = req.body?.snapshot;

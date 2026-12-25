@@ -230,6 +230,8 @@ let todos = [];
 let postsError = "";
 let todosError = "";
 let todosLoaded = false;
+let postsLoaded = false;
+const readerRequests = new Map();
 let adminPosts = [];
 const postDetails = new Map();
 let calendarCursor = new Date();
@@ -256,7 +258,10 @@ async function apiFetch(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401) { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); }
+    if (response.status === 401 && path !== "/api/auth/login") {
+      setAuthState({ authenticated: false, csrfToken: "", admin: null });
+      closeModals();
+    }
     throw new Error(data.error?.message || "请求失败");
   }
   return data;
@@ -272,28 +277,43 @@ async function fetchContentList(key) {
   return data[key];
 }
 
-function contentError(result) {
-  if (result.status === "fulfilled") return "";
-  if (result.reason instanceof TypeError) return "无法连接网站后端，请确认服务正在运行，再刷新页面。";
-  return `内容暂时无法加载：${result.reason.message}。`;
+function contentError(error) {
+  if (error instanceof TypeError) return "无法连接网站后端，请确认服务正在运行，再刷新页面。";
+  return `内容暂时无法加载：${error.message}。`;
 }
 
 function contentNotice(message) {
   return `<p class="empty-state">${escapeHtml(message)}</p>`;
 }
 
-async function loadContent() {
+async function loadList(key) {
   if (location.protocol === "file:") {
-    postsError = todosError = "当前是文件预览。请在项目目录运行 npm start，再用终端显示的本地网址打开网站。";
-  } else {
-    const [postResult, todoResult] = await Promise.allSettled([fetchContentList("posts"), fetchContentList("todos")]);
-    posts = postResult.status === "fulfilled" ? postResult.value : [];
-    todos = todoResult.status === "fulfilled" ? todoResult.value : [];
-    postsError = contentError(postResult);
-    todosError = contentError(todoResult);
+    return { items: [], error: "当前是文件预览。请在项目目录运行 npm start，再用终端显示的本地网址打开网站。" };
   }
-  todosLoaded = true;
-  renderPosts(); renderRoute(); renderTodos();
+  try { return { items: await fetchContentList(key), error: "" }; }
+  catch (error) { return { items: [], error: contentError(error) }; }
+}
+
+function loadContent() {
+  return Promise.all([
+    loadList("posts").then(({ items, error }) => {
+      posts = items;
+      postsError = error;
+      postsLoaded = true;
+      renderPosts();
+      renderArchive();
+      renderCalendar();
+      if (readerRoute && !renderedReaderPost && getPost(readerRoute)) {
+        $("#article-title").textContent = getPost(readerRoute).title;
+      }
+    }),
+    loadList("todos").then(({ items, error }) => {
+      todos = items;
+      todosError = error;
+      todosLoaded = true;
+      renderTodos();
+    })
+  ]);
 }
 
 async function loadAdminPosts() {
@@ -301,7 +321,11 @@ async function loadAdminPosts() {
   try { adminPosts = (await apiFetch("/api/admin/posts")).posts || []; renderManagerPosts(); } catch (error) { if (authState.authenticated) $("#editor-status").textContent = error.message; }
 }
 
-function openLogin() { $("#login-modal").hidden = false; $("#login-status").textContent = ""; $("#login-password").focus(); }
+function openLogin() {
+  $("#login-modal").hidden = false;
+  $("#login-status").textContent = "";
+  ($("#login-username").value ? $("#login-password") : $("#login-username")).focus();
+}
 
 function getAllPosts() { return [...posts].sort((a, b) => String(b.publishedOn).localeCompare(String(a.publishedOn)) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0)); }
 
@@ -446,9 +470,69 @@ function readMarkdownMath(source, displayOnly = false) {
   }
 }
 
+function bilibiliVideo(input) {
+  let source = input.trim().replace(/\\([<>()])/g, "$1");
+  const image = source.match(/^!\[[^\]]*\]\((.*)\)$/);
+  if (image) source = image[1].trim();
+  const embed = source.match(/^<iframe\b[^>]*?\ssrc\s*=\s*(["'])([^"'<>]+)\1[^>]*>\s*<\/iframe>$/i);
+  if (embed) source = embed[2];
+  if (!/^(?:https?:)?\/\/(?:player|www)\.bilibili\.com\//i.test(source)) return;
+  let url;
+  try { url = new URL(source.replaceAll("&amp;", "&"), "https://www.bilibili.com"); }
+  catch { return; }
+  const player = url.hostname === "player.bilibili.com" && url.pathname === "/player.html";
+  const id = player ? url.searchParams.get("bvid")
+    : url.hostname === "www.bilibili.com" && url.pathname.match(/^\/video\/(BV[A-Za-z0-9]{10})\/?$/)?.[1];
+  if (!/^BV[A-Za-z0-9]{10}$/.test(id)) return;
+  const digits = key => {
+    const value = url.searchParams.get(key);
+    return /^[1-9]\d{0,19}$/.test(value) ? value : "";
+  };
+  const p = digits("p") || "1";
+  const params = new URLSearchParams({ isOutside: "true", bvid: id, p, autoplay: "0" });
+  for (const key of ["aid", "cid"]) if (player && digits(key)) params.set(key, digits(key));
+  return {
+    src: "https://player.bilibili.com/player.html?" + params,
+    href: "https://www.bilibili.com/video/" + id + "/?p=" + p
+  };
+}
+
+function renderBilibiliVideos(container) {
+  // Rebuild only known player URLs after sanitization. Never copy pasted HTML attributes.
+  for (const block of container.querySelectorAll("div.bilibili-video")) {
+    const video = bilibiliVideo(block.textContent);
+    if (!video) continue;
+    const frame = document.createElement("iframe");
+    frame.title = "哔哩哔哩视频";
+    frame.loading = "lazy";
+    frame.allowFullscreen = true;
+    frame.allow = "picture-in-picture; fullscreen";
+    frame.src = video.src;
+    const link = document.createElement("a");
+    link.href = video.href;
+    link.textContent = "在哔哩哔哩观看 ↗";
+    block.replaceChildren(frame, link);
+  }
+}
+
 function createMathMarkdownParser(Marked) {
   return new Marked({
     extensions: [{
+      name: "bilibiliVideo",
+      level: "block",
+      start(source) {
+        return source.search(/^(?:!\[|<iframe\b|(?:https?:)?\/\/(?:player|www)\.bilibili\.com\/)/im);
+      },
+      tokenizer(source) {
+        const raw = source.match(/^ {0,3}(?:!\[|<iframe\b|(?:https?:)?\/\/(?:player|www)\.bilibili\.com\/)[^\n]*(?:\n|$)/i)?.[0];
+        if (!raw) return;
+        const video = bilibiliVideo(raw);
+        if (video) return { type: "bilibiliVideo", raw, src: video.src };
+      },
+      renderer({ src }) {
+        return '<div class="bilibili-video">' + escapeText(src) + '</div>\n';
+      }
+    }, {
       name: "markdownMathBlock",
       level: "block",
       tokenizer(source) {
@@ -520,8 +604,36 @@ function enhanceMarkdownLinks(container) {
   });
 }
 
-function renderMath(container) {
-  if (!window.renderMathInElement) return;
+const readerLibraries = new Map();
+function loadReaderLibrary(name) {
+  if (!readerLibraries.has(name)) {
+    const script = document.createElement("script");
+    script.src = `vendor/web/${name}.min.js`;
+    const ready = new Promise((resolve, reject) => {
+      script.onload = resolve;
+      script.onerror = () => {
+        readerLibraries.delete(name);
+        script.remove();
+        reject(new Error(`无法加载 ${name}`));
+      };
+    });
+    readerLibraries.set(name, ready);
+    document.head.append(script);
+  }
+  return readerLibraries.get(name);
+}
+
+async function renderMath(container) {
+  const text = container.textContent;
+  if (!markdownMathDelimiters.some(({ left }) => text.includes(left))) return;
+  const first = container.firstChild;
+  if (!window.renderMathInElement) {
+    try {
+      await loadReaderLibrary("katex");
+      await loadReaderLibrary("auto-render");
+    } catch { return; }
+    if (container.firstChild !== first || !window.renderMathInElement) return;
+  }
   window.renderMathInElement(container, {
     delimiters: markdownMathDelimiters,
     throwOnError: false,
@@ -606,8 +718,10 @@ function enhanceCodeBlocks(container) {
   container.querySelectorAll("pre code").forEach((code) => {
     const declaredLanguage = [...code.classList].find((className) => className.startsWith("language-"))?.slice(9);
     const language = declaredLanguage || "text";
-    if (declaredLanguage && declaredLanguage !== "text" && window.hljs && !code.dataset.highlighted) {
-      try { window.hljs.highlightElement(code); } catch { /* Keep readable plain text if highlighting cannot identify the language. */ }
+    if (declaredLanguage && declaredLanguage !== "text" && !code.dataset.highlighted) {
+      loadReaderLibrary("highlight").then(() => {
+        if (code.isConnected) window.hljs.highlightElement(code);
+      }).catch(() => { /* Keep the original code readable offline. */ });
     }
     const pre = code.closest("pre");
     if (!pre || pre.parentElement.classList.contains("code-block")) return;
@@ -624,7 +738,14 @@ function enhanceCodeBlocks(container) {
 }
 
 function renderMarkdown(container, markdown, media = {}) {
-  container.innerHTML = markdownToHtml(markdown, media);
+  const template = document.createElement("template");
+  template.innerHTML = markdownToHtml(markdown, media);
+  template.content.querySelectorAll("img").forEach(image => {
+    image.loading = "lazy";
+    image.decoding = "async";
+  });
+  container.replaceChildren(template.content);
+  renderBilibiliVideos(container);
   ArticleMusic.renderCards(container);
   enhanceMarkdownLinks(container);
   enhanceObsidianCallouts(container);
@@ -632,34 +753,36 @@ function renderMarkdown(container, markdown, media = {}) {
   enhanceCodeBlocks(container);
 }
 
-function calculateReadingMinutes(markdown) {
-  const plainText = markdown
-    .replace(/^---[\s\S]*?---\s*/m, "")
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/https?:\/\/\S+/g, "")
-    .replace(/[`#>*_~|]/g, "");
-  const cjkCharacters = (plainText.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g) || []).length;
-  const otherWords = (plainText.replace(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/g, " ").match(/[A-Za-z0-9][A-Za-z0-9'-]*/g) || []).length;
-  return Math.max(1, Math.ceil(cjkCharacters / 300 + otherWords / 200));
-}
-
 function readingTimeLabel(post) {
-  return `${calculateReadingMinutes(post.body)} MIN READ`;
+  return `${post.readingMinutes ?? "—"} MIN READ`;
 }
 
 function getPost(id) {
   return postDetails.get(id) || getAllPosts().find((post) => post.id === id);
 }
 
+function selectedFeature() {
+  const ordered = getAllPosts();
+  return ordered.find(post => post.featured) || ordered[0];
+}
+
 function renderPosts() {
+  document.dispatchEvent(new Event("keyi-posts-render"));
+  const feature = selectedFeature();
+  const card = $(".featured-post");
+  card.hidden = !feature;
+  if (feature) {
+    card.querySelector("h3").textContent = feature.title;
+    card.querySelector("p").textContent = feature.excerpt;
+    card.querySelector(".post-meta").textContent = "精选 · " + feature.publishedOn + " · " + readingTimeLabel(feature);
+    card.querySelectorAll("a").forEach(link => link.href = "#post/" + encodeURIComponent(feature.id));
+  }
   if (postsError) {
     $("#post-list").innerHTML = contentNotice(postsError);
     return;
   }
-  const latestPosts = getAllPosts().filter((post) => post.id !== "featured").slice(0, 3);
-  $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${encodeURIComponent(post.id)}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  const latestPosts = getAllPosts().filter(post => post.id !== feature?.id).slice(0, 3);
+  $("#post-list").innerHTML = latestPosts.map((post) => `<article class="post-item"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${readingTimeLabel(post)}</span></div><h3>${escapeHtml(post.title)}</h3><p>${escapeHtml(post.excerpt)}</p><a class="text-button" href="#post/${encodeURIComponent(post.id)}">阅读全文 <i data-lucide="arrow-up-right"></i></a></article>`).join("");
   renderIcons();
 }
 
@@ -698,71 +821,108 @@ function renderArchive() {
   }
   const allPosts = getAllPosts();
   if (archiveSort.value === "old") allPosts.reverse();
-  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${post.readingMinutes || "—"} MIN READ</span></div><h2><a href="#post/${encodeURIComponent(post.id)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${encodeURIComponent(post.id)}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
+  $("#archive-list").innerHTML = allPosts.map((post, index) => `<article class="archive-item"><span class="archive-number">${String(index + 1).padStart(2, "0")}</span><div class="archive-copy"><div class="post-meta"><span>${escapeHtml(post.publishedOn)}</span><span>${readingTimeLabel(post)}</span></div><h2><a href="#post/${encodeURIComponent(post.id)}">${escapeHtml(post.title)}</a></h2><p>${escapeHtml(post.excerpt)}</p></div><a class="icon-button small" href="#post/${encodeURIComponent(post.id)}" aria-label="阅读 ${escapeAttribute(post.title)}" title="阅读文章"><i data-lucide="arrow-up-right"></i></a></article>`).join("");
   archiveRows = $$(".archive-item").map((row, i) => {
     const { title, excerpt, publishedOn } = allPosts[i];
     return { row, text: [title, excerpt, publishedOn].join(" ").toLowerCase() };
   });
   filterArchive();
-  if (!allPosts.length) $("#archive-list").innerHTML = contentNotice(todosLoaded ? "还没有发布文章。" : "正在加载文章…");
+  if (!allPosts.length) $("#archive-list").innerHTML = contentNotice(postsLoaded ? "还没有发布文章。" : "正在加载文章…");
   renderIcons();
 }
 
-function renderGames(games = defaultGames) {
-  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><img src="${escapeAttribute(game.image)}" alt="${escapeAttribute(game.title)} 游戏封面" loading="eager" fetchpriority="high" data-fallback="${escapeAttribute(game.imageFallback || "")}" data-appid="${escapeAttribute(game.appid || "")}" /></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+function renderGames(games) {
+  $("#games-list").innerHTML = games.map((game) => `<article class="game-card"><div class="game-art"><span aria-hidden="true">${escapeHtml(game.title)}</span></div><div><h3>${escapeHtml(game.title)}</h3><p>${escapeHtml(game.detail)}</p><div class="game-rating"><span>${game.rating ? `★ ${escapeHtml(String(game.rating))}` : "STEAM"}</span><span>RECENTLY PLAYED</span></div></div></article>`).join("");
+  $$("#games-list .game-art").forEach((art, index) => loadSteamCover(art, games[index]));
 }
 
-$("#games-list").addEventListener("error", (event) => {
-  if (event.target instanceof HTMLImageElement) retrySteamCover(event.target);
-}, true);
+function tryCover(url) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.alt = "";
+    image.referrerPolicy = "no-referrer";
+    const timer = setTimeout(() => finish(null), 5000);
+    function finish(result) {
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      if (!result) image.removeAttribute("src");
+      resolve(result);
+    }
+    image.onload = () => finish(image);
+    image.onerror = () => finish(null);
+    image.src = url;
+  });
+}
 
-async function retrySteamCover(image) {
-  if (image.dataset.fallback && !image.dataset.fallbackTried) {
-    image.dataset.fallbackTried = "1";
-    image.src = image.dataset.fallback;
+async function loadSteamCover(art, game) {
+  if (art.dataset.loading) return;
+  art.dataset.loading = "true";
+  const attempted = new Set();
+  async function showCover({ image, imageFallback }) {
+    const candidates = [image, imageFallback];
+    if (image?.startsWith("https://shared.akamai.steamstatic.com/")) {
+      candidates.push(image.replace("shared.akamai.steamstatic.com", "shared.cloudflare.steamstatic.com"));
+    }
+    for (const url of candidates) {
+      if (!art.isConnected) return true;
+      if (!url || attempted.has(url)) continue;
+      attempted.add(url);
+      const loaded = await tryCover(url);
+      if (loaded) {
+        art.replaceChildren(loaded);
+        return true;
+      }
+    }
+    return false;
+  }
+  try {
+    if (await showCover(game) || !game.appid) return;
+    // Older cached lists may only contain the legacy, unhashed URL.
+    const response = await fetch(`/api/steam/image/${encodeURIComponent(game.appid)}`, { signal: AbortSignal.timeout(10000) });
+    if (response.ok) await showCover(await response.json());
+  } catch {
+    // Keep the title visible and retry when the panel reopens.
+  } finally {
+    delete art.dataset.loading;
+  }
+}
+
+let gamesLoading = false;
+let gamesValidUntil = 0;
+let recentGames = [];
+async function loadSteamGames() {
+  if (gamesLoading) return;
+  if (Date.now() < gamesValidUntil) {
+    $$("#games-list .game-art").forEach((art, i) => {
+      if (!art.querySelector("img")) loadSteamCover(art, recentGames[i]);
+    });
     return;
   }
-  if (image.dataset.storeTried || !image.dataset.appid) return image.remove();
-  image.dataset.storeTried = "1";
+  gamesLoading = true;
+  const status = $("#games-status");
+  status.textContent = "正在加载最近的游戏记录…";
   try {
-    const response = await fetch(`/api/steam/image/${encodeURIComponent(image.dataset.appid)}`, { headers: { Accept: "application/json" } });
-    if (!response.ok) throw new Error("cover unavailable");
-    const payload = await response.json();
-    if (typeof payload.image !== "string") throw new Error("cover unavailable");
-    image.src = payload.image;
-  } catch { image.remove(); }
-}
-
-function renderGamesEmpty(message = "最近没有可公开的游戏记录") {
-  $("#games-list").innerHTML = `<p class="games-status">${escapeHtml(message)}</p>`;
-}
-
-function renderGamesDemo() {
-  $("#games-status").textContent = "演示内容 · Steam 数据暂时无法加载";
-  renderGames(defaultGames);
-}
-
-let gamesRequested = false;
-async function loadSteamGames() {
-  gamesRequested = true;
-  $("#games-status").textContent = "正在加载最近的游戏记录…";
-  try {
-    const response = await fetch("/api/steam/recent", { headers: { Accept: "application/json" } });
+    const response = await fetch("/api/steam/recent", {
+      headers: { Accept: "application/json" }, signal: AbortSignal.timeout(22000)
+    });
     if (!response.ok) throw new Error("Steam endpoint unavailable");
     const payload = await response.json();
-    const games = (Array.isArray(payload.games) ? payload.games : []).map((game) => ({
-      appid: game.appid,
-      title: game.name,
-      detail: game.detail || "最近玩过",
-      rating: null,
-      image: game.image
+    if (!Array.isArray(payload.games)) throw new Error("Invalid game list");
+    const games = payload.games.map(game => ({
+      appid: game.appid, title: game.name, detail: game.detail || "最近玩过",
+      image: game.image, imageFallback: game.imageFallback
     }));
-    if (!games.length) return renderGamesEmpty();
-    $("#games-status").textContent = payload.stale ? "缓存数据 · Steam 暂时不可用" : "";
-    renderGames(games);
+    status.textContent = payload.stale ? "缓存数据 · Steam 暂时不可用" : "";
+    if (games.length) renderGames(games);
+    else $("#games-list").innerHTML = '<p class="games-status">最近没有可公开的游戏记录</p>';
+    recentGames = games;
+    gamesValidUntil = Date.now() + (payload.stale ? 10000 : 300000);
   } catch (error) {
     console.warn("Steam games unavailable", error?.message || error);
-    renderGamesDemo();
+    status.textContent = recentGames.length ? "最近一次加载的记录 · Steam 暂时不可用" : "演示内容 · Steam 数据暂时无法加载";
+    if (!recentGames.length) renderGames(defaultGames);
+  } finally {
+    gamesLoading = false;
   }
 }
 
@@ -910,6 +1070,7 @@ function renderCalendar() {
     return `<div class="${classes}" data-calendar-date="${isoDate}"><span class="calendar-date">${date.getDate()}</span>${scheduleItems.length ? `<i class="calendar-dot ${dotClass}" aria-hidden="true"></i><div class="calendar-tooltip" role="tooltip">${tooltipItems}</div>` : ""}${memory}</div>`;
   }).join("");
   renderCalendarPostcard();
+  document.dispatchEvent(new Event("keyi-calendar-render"));
   renderIcons();
 }
 
@@ -1055,15 +1216,28 @@ const articleOutline = (() => {
   return { mount, clear, jump };
 })();
 
+function fetchReaderPost(id) {
+  if (!readerRequests.has(id)) {
+    const request = apiFetch(`/api/posts/${encodeURIComponent(id)}?media=links`, { priority: "high" })
+      .then(({ post }) => {
+        if (!post || typeof post.body !== "string") throw new Error("文章数据不完整");
+        postDetails.set(id, post);
+        return post;
+      })
+      .finally(() => readerRequests.delete(id));
+    readerRequests.set(id, request);
+  }
+  return readerRequests.get(id);
+}
+
 async function openReader(id, headingTarget = "") {
   let post = getPost(id);
-  if (!post?.body) {
-    $("#article-title").textContent = post.title;
+  if (typeof post?.body !== "string") {
+    $("#article-title").textContent = post?.title || "";
     $("#article-meta").textContent = "正在加载正文…";
     $("#article-content").replaceChildren();
     try {
-      post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post;
-      postDetails.set(id, post);
+      post = await fetchReaderPost(id);
     } catch {
       if (readerRoute !== id || renderedReaderPost) return;
       $("#article-meta").textContent = "正文加载失败，请检查网络后重试。";
@@ -1097,13 +1271,38 @@ function renderManagerPosts() {
   if (!list) return;
   const allPosts = adminPosts.length ? adminPosts : getAllPosts();
   list.innerHTML = allPosts.length ? allPosts.map((post) => `<article class="manager-post-item"><div><strong>${escapeHtml(post.title)}</strong><span>${escapeHtml(post.publishedOn)} · ${escapeHtml(post.excerpt || "无简介")}</span></div><div class="manager-post-actions"><button class="text-button" type="button" data-edit-post="${escapeAttribute(post.id)}"><i data-lucide="pencil"></i>编辑</button><button class="delete-button" type="button" data-delete-post="${escapeAttribute(post.id)}" aria-label="删除 ${escapeAttribute(post.title)}"><i data-lucide="trash-2"></i></button></div></article>`).join("") : '<p class="empty-state">还没有已保存的文章。</p>';
-  list.querySelectorAll("[data-edit-post]").forEach((button) => button.addEventListener("click", () => startEditingPost(button.dataset.editPost)));
+  list.querySelectorAll("[data-edit-post]").forEach((button, index) => {
+    button.addEventListener("click", () => startEditingPost(button.dataset.editPost));
+    const post = allPosts[index];
+    if (post.deletedAt || post.status !== "published") return;
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.className = "text-button";
+    pick.disabled = post.featured;
+    pick.textContent = post.featured ? "已精选" : "设为精选";
+    pick.onclick = async () => {
+      pick.disabled = true;
+      try {
+        const result = await apiFetch("/api/admin/posts/" + encodeURIComponent(post.id) + "/featured", { method: "PUT" });
+        posts = result.posts;
+        postDetails.clear();
+        renderPosts();
+        renderArchive();
+        await loadAdminPosts();
+      } catch (error) {
+        pick.disabled = false;
+        alert(error.message);
+      }
+    };
+    button.before(pick);
+  });
   list.querySelectorAll("[data-delete-post]").forEach((button) => button.addEventListener("click", () => deletePost(button.dataset.deletePost)));
   renderIcons();
 }
 
 async function startEditingPost(id) {
-  let post = getPost(id);
+  // The reader's media links are not the original data URLs required on save.
+  let post = adminPosts.find(item => item.id === id);
   if (!post?.body) { try { post = (await apiFetch(`/api/posts/${encodeURIComponent(id)}`)).post; postDetails.set(id, post); } catch (error) { alert(error.message); return; } }
   if (!post) return;
   editingPostId = post.id;
@@ -1137,17 +1336,32 @@ async function openManager() {
     $($("#manager-todo").classList.contains("active") ? "#todo-input" : "#post-title-input").focus();
   }
 }
-function closeModals() { ArticleMusic.stopPreview(); $("#manager-modal").hidden = true; $("#login-modal").hidden = true; }
+function closeModals() {
+  ArticleMusic.stopPreview();
+  $("#article-song-dialog").close();
+  $("#manager-modal").hidden = true;
+  $("#login-modal").hidden = true;
+  $("#login-password").value = "";
+  if (location.hash === "#admin") history.replaceState(history.state, "", "#home");
+}
+
+function syncManagerRoute() {
+  if (location.hash === "#admin") {
+    if ($("#manager-modal").hidden && $("#login-modal").hidden) openManager();
+  } else if (!$("#manager-modal").hidden || !$("#login-modal").hidden) {
+    closeModals();
+  }
+}
 
 function renderRoute() {
   const route = window.location.hash.slice(1);
-  if (route === "games" && !gamesRequested) loadSteamGames();
+  if (route === "games") loadSteamGames();
   const [postRoute, query = ""] = route.split("?");
   let postId = "";
   if (postRoute.startsWith("post/")) {
     try { postId = decodeURIComponent(postRoute.slice(5)); } catch { /* Ignore malformed routes. */ }
   }
-  const showingArticle = Boolean(postId && getPost(postId));
+  const showingArticle = Boolean(postId);
   if (!$("#archive-view").hidden && showingArticle) archiveScroll = window.scrollY;
   if (!showingArticle && route !== "articles") archiveScroll = 0;
   const nextReader = showingArticle ? postId : "";
@@ -1163,7 +1377,6 @@ function renderRoute() {
   $("#home").hidden = showingArticle || showingArchive;
   $("#archive-view").hidden = !showingArchive;
   $("#article-view").hidden = !showingArticle;
-  $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === (showingArticle || showingArchive ? "articles" : "home")));
   if (showingArchive) renderArchive();
   const headingTarget = showingArticle ? new URLSearchParams(query).get("heading") : "";
   if (showingArticle) openReader(postId, headingTarget);
@@ -1179,7 +1392,7 @@ async function savePost() {
   const body = $("#markdown-input").value.trim() || "暂时还没有正文。";
   const excerpt = $("#post-excerpt-input").value.trim() || body.replace(/[#>*`$\\]/g, "").replace(/\s+/g, " ").slice(0, 68);
   const isEditing = Boolean(editingPostId);
-  const previousPost = isEditing ? getPost(editingPostId) : null;
+  const previousPost = isEditing ? adminPosts.find(item => item.id === editingPostId) || getPost(editingPostId) : null;
   const payload = { title, publishedOn: previousPost?.publishedOn || new Date().toISOString().slice(0, 10), excerpt, body, media: editorMedia, status: previousPost?.status || "published", featured: previousPost?.featured || false, sortOrder: previousPost?.sortOrder || 0, ...(previousPost ? { version: previousPost.version } : {}) };
   let savedPost;
   try { savedPost = (await apiFetch(isEditing ? `/api/posts/${encodeURIComponent(previousPost.id)}` : "/api/posts", { method: isEditing ? "PUT" : "POST", body: JSON.stringify(payload) })).post; } catch (error) { $("#editor-status").textContent = error.message; return; }
@@ -1246,7 +1459,7 @@ function initTheme() {
   toggle.addEventListener("click", () => {
     if (!entry.hidden) return;
     const dark = !document.body.classList.contains("dark");
-    if (reducedMotion.matches || document.body.classList.contains("reading-view")) {
+    if (reducedMotion.matches || document.body.classList.contains("reading-view") || matchMedia("(max-width: 760px)").matches) {
       selectTheme(dark);
       return;
     }
@@ -1739,12 +1952,25 @@ function initFallbackWindowRain() {
   requestAnimationFrame(frame);
 }
 
-$("#open-manager").addEventListener("click", openManager);
 $("#close-manager").addEventListener("click", closeModals);
 $("#close-login").addEventListener("click", closeModals);
 $$('.modal-backdrop').forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === event.currentTarget) closeModals(); }));
 $("#logout-button").addEventListener("click", async () => { try { await apiFetch("/api/auth/logout", { method: "POST" }); } finally { setAuthState({ authenticated: false, csrfToken: "", admin: null }); closeModals(); } });
-$("#login-form").addEventListener("submit", async (event) => { event.preventDefault(); const status = $("#login-status"); status.textContent = "登录中…"; try { const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ username: $("#login-username").value, password: $("#login-password").value }) }); setAuthState(data); $("#manager-identity").textContent = `已登录：${authState.admin.username}`; $("#login-password").value = ""; $("#login-modal").hidden = true; openManager(); } catch (error) { status.textContent = error.message; } });
+$("#login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = $("#login-status");
+  status.textContent = "登录中…";
+  try {
+    const data = await apiFetch("/api/auth/login", { method: "POST", body: JSON.stringify({
+      username: $("#login-username").value, password: $("#login-password").value
+    }) });
+    setAuthState(data);
+    $("#manager-identity").textContent = `已登录：${authState.admin.username}`;
+    $("#login-password").value = "";
+    $("#login-modal").hidden = true;
+    syncManagerRoute();
+  } catch (error) { status.textContent = error.message; }
+});
 $("#markdown-input").addEventListener("input", updatePreview);
 $("#save-post").addEventListener("click", savePost);
 $("#download-post").addEventListener("click", downloadPostBackup);
@@ -1852,8 +2078,7 @@ $("#add-todo").addEventListener("click", () => {
   if (!authState.authenticated) return;
   setTodoDraft();
   $("#scene-panel").close();
-  window.location.hash = "home";
-  openManager();
+  window.location.hash = "admin";
   $("[data-manager-tab='todo']").click();
 });
 $("#calendar-prev").addEventListener("click", () => moveCalendar(-1));
@@ -1873,6 +2098,65 @@ $("#calendar-grid").addEventListener("click", (event) => {
   $$("[data-calendar-memory]").forEach((item) => item.setAttribute("aria-expanded", item.dataset.calendarMemory === calendarMemoryDate));
   renderCalendarPostcard();
 });
+const roomForm = $("#room-track-form");
+const roomStatus = $("#room-track-status");
+const roomList = $("#room-track-list");
+const newestButton = $("#tracks-newest");
+
+function renderRoomAdmin(tracks) {
+  roomList.replaceChildren();
+  if (!tracks.length) roomList.textContent = "歌单还没有歌曲。";
+  tracks.forEach(({ id, title, artist, source }, index) => {
+    const row = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = (index + 1) + ". " + [title, artist].filter(Boolean).join(" · ");
+    row.append(label);
+    for (const [direction, text, disabled] of [["up", "上移", index === 0], ["down", "下移", index === tracks.length - 1], ["delete", "删除", false]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.disabled = disabled;
+      button.setAttribute("aria-label", text + "《" + title + "》");
+      button.onclick = () => {
+        if (direction !== "delete") syncRoomAdmin("PATCH", { id, source, direction });
+        else if (confirm("从首页歌单删除《" + title + "》？文章配乐不受影响。")) syncRoomAdmin("DELETE", { source }, "/" + id);
+      };
+      row.append(button);
+    }
+    roomList.append(row);
+  });
+}
+
+async function syncRoomAdmin(method = "GET", data, suffix = "") {
+  if (newestButton.disabled) return;
+  const submit = roomForm.querySelector("button");
+  submit.disabled = newestButton.disabled = roomList.inert = true;
+  roomStatus.textContent = "正在更新歌单…";
+  try {
+    const { tracks } = await apiFetch(method === "GET" ? "/api/music-room" : "/api/admin/music-room" + suffix, { method, body: JSON.stringify(data) });
+    renderRoomAdmin(tracks);
+    ArticleMusic.setRoomTracks(tracks);
+    if (method === "POST") roomForm.reset();
+    roomStatus.textContent = method === "GET" ? "" : "歌单已更新。";
+  } catch (error) {
+    roomStatus.textContent = error.message;
+  } finally {
+    submit.disabled = newestButton.disabled = roomList.inert = false;
+  }
+}
+
+newestButton.onclick = () => {
+  if (confirm("按添加时间从新到旧排列，覆盖手动排序？")) syncRoomAdmin("PATCH", { direction: "newest" });
+};
+roomForm.addEventListener("submit", event => {
+  event.preventDefault();
+  try {
+    syncRoomAdmin("POST", ArticleMusic.roomTrackInput(new FormData(roomForm)));
+  } catch (error) {
+    roomStatus.textContent = error.message;
+  }
+});
+
 const qqMusicPanel = $("#manager-music");
 const qqMusicStatus = $("#qq-music-connection");
 const qqMusicQr = $("#qq-music-qr");
@@ -1919,14 +2203,20 @@ document.addEventListener("keyi-auth-change", () => {
 $$(".manager-tab").forEach((tab) => tab.addEventListener("click", () => {
   $$(".manager-tab").forEach((item) => item.classList.toggle("active", item === tab));
   $$(".manager-view").forEach((view) => view.classList.toggle("active", view.id === `manager-${tab.dataset.managerTab}`));
+  if (tab.dataset.managerTab === "tracks") syncRoomAdmin();
   if (tab.dataset.managerTab === "music") checkQQMusic();
 }));
 window.addEventListener("hashchange", renderRoute);
 
 $("#todo-date").value = toLocalISO(new Date());
-if (location.protocol === "file:") loadContent();
-else refreshAuth().finally(loadContent);
-updatePreview(); initTheme(); renderIcons(); renderRoute();
+initTheme();
+renderRoute();
+loadContent();
+if (location.protocol !== "file:") refreshAuth().finally(() => {
+  window.addEventListener("hashchange", syncManagerRoute);
+  syncManagerRoute();
+});
+updatePreview(); renderIcons();
 const roomClock = $("#room-clock-time");
 const roomClockButton = $("#clock-toggle");
 const segmentLabels = "abcdefg";
